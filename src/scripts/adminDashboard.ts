@@ -22,7 +22,7 @@ import { renderNewsManagerWidget, type NewsActions } from "./admin/panelsNews";
 import { renderRankingsPanel } from "./admin/panelsRankings";
 import { renderReportsPanel, type ReportActions } from "./admin/panelsReports";
 import { renderSdgsPanel } from "./admin/panelsSdgs";
-import { renderSystemPanel } from "./admin/panelsSystem";
+import { renderPasswordPanel, renderSystemPanel } from "./admin/panelsSystem";
 
 interface AdminState {
   version: number;
@@ -41,6 +41,7 @@ interface AdminState {
 
 interface BootstrapData {
   user: { username: string; displayName: string };
+  isVercel?: boolean;
   dbStatus: {
     activeDriver: string;
     localFilePath: string;
@@ -67,6 +68,7 @@ type StudioTab =
   | "stats"
   | "partners"
   | "footer"
+  | "password"
   | "system";
 
 const VIEW_META: Record<StudioTab, { title: string; desc: string; saveLabel?: string }> = {
@@ -117,6 +119,10 @@ const VIEW_META: Record<StudioTab, { title: string; desc: string; saveLabel?: st
     title: "Identitas & Kontak Footer",
     desc: "Kelola alamat kampus, kontak email/telepon, deskripsi footer, dan akreditasi.",
     saveLabel: "Simpan & Sinkronkan Footer",
+  },
+  password: {
+    title: "Ganti Password Login Admin",
+    desc: "Perbarui password untuk login ke Studio Pengelola Web SDGs Center ITPLN.",
   },
   system: {
     title: "Audit, Keamanan & Kesiapan MySQL",
@@ -204,7 +210,7 @@ export function initAdminDashboard(): void {
     msgSpan.textContent = message;
     feedbackBanner.appendChild(msgSpan);
 
-    if (type === "success") {
+    if (type === "success" && activeTab !== "password" && activeTab !== "system") {
       const openLink = document.createElement("a");
       openLink.href = activeTab === "sdgs" ? `/sdgs/${selectedGoalNumber}` : "/";
       openLink.target = "_blank";
@@ -237,7 +243,7 @@ export function initAdminDashboard(): void {
     }
   }
 
-  async function refreshStateFromServer(): Promise<void> {
+  async function refreshStateFromServer(rerender = true): Promise<void> {
     const res = await fetch("/api/admin/state", { cache: "no-store" });
     if (res.status === 401) {
       window.location.replace("/admin/login");
@@ -251,12 +257,21 @@ export function initAdminDashboard(): void {
       syncAdminChromeLogos();
       if (remoteBanner) remoteBanner.hidden = true;
       setDirtyState(false);
-      renderActiveTab();
+      if (rerender) {
+        renderActiveTab();
+      }
     }
   }
 
   async function saveActiveView(): Promise<void> {
-    if (!getCurrentPayload || activeTab === "system" || !primarySaveBtn) return;
+    if (
+      !getCurrentPayload ||
+      activeTab === "system" ||
+      activeTab === "password" ||
+      !primarySaveBtn
+    ) {
+      return;
+    }
 
     const payload = getCurrentPayload();
     const meta = VIEW_META[activeTab];
@@ -449,7 +464,10 @@ export function initAdminDashboard(): void {
     if (viewDesc) viewDesc.textContent = meta.desc;
 
     const hidesPrimarySave =
-      activeTab === "system" || activeTab === "news" || activeTab === "reports";
+      activeTab === "password" ||
+      activeTab === "system" ||
+      activeTab === "news" ||
+      activeTab === "reports";
 
     if (primarySaveBtn) {
       if (hidesPrimarySave) {
@@ -527,9 +545,31 @@ export function initAdminDashboard(): void {
       getCurrentPayload = renderPartnersView(stage, state.partners, markDirty);
     } else if (activeTab === "footer") {
       getCurrentPayload = renderFooterView(stage, state.siteSettings, markDirty);
+    } else if (activeTab === "password") {
+      getCurrentPayload = null;
+      renderPasswordPanel(stage, {
+        username: bootstrap.user.username,
+        displayName: bootstrap.user.displayName,
+        isVercel: Boolean(bootstrap.isVercel),
+        onChangePassword: async (currentPassword, newPassword) => {
+          const res = await fetch("/api/admin/password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ currentPassword, newPassword }),
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            await refreshStateFromServer(false);
+          }
+          return data;
+        },
+      });
     } else if (activeTab === "system") {
       getCurrentPayload = null;
       renderSystemPanel(stage, {
+        username: bootstrap.user.username,
+        displayName: bootstrap.user.displayName,
+        isVercel: Boolean(bootstrap.isVercel),
         auditLogs: state.auditLogs,
         dbStatus,
         onChangePassword: async (currentPassword, newPassword) => {
@@ -540,7 +580,7 @@ export function initAdminDashboard(): void {
           });
           const data = await res.json();
           if (res.ok && data.ok) {
-            await refreshStateFromServer();
+            await refreshStateFromServer(false);
           }
           return data;
         },

@@ -261,7 +261,10 @@ export const localCmsRepository = {
     newPassword: string
   ): Promise<{ ok: boolean; error?: string }> {
     const db = loadDatabase();
-    const user = db.adminUsers.find((u) => u.username === username);
+    const targetUsername = username.trim().toLowerCase();
+    const user = db.adminUsers.find(
+      (u) => u.username.toLowerCase() === targetUsername
+    );
     if (!user) {
       return { ok: false, error: "Akun admin tidak ditemukan." };
     }
@@ -274,14 +277,22 @@ export const localCmsRepository = {
         error: "Password baru minimal 8 karakter.",
       };
     }
+    if (newPassword === currentPassword) {
+      return {
+        ok: false,
+        error: "Password baru harus berbeda dari password saat ini.",
+      };
+    }
 
     await mutateDatabase(
-      username,
+      user.username,
       "password_change",
       "auth",
       "Password akun admin diperbarui",
       (draft) => {
-        const target = draft.adminUsers.find((u) => u.username === username);
+        const target = draft.adminUsers.find(
+          (u) => u.username.toLowerCase() === targetUsername
+        );
         if (target) {
           target.passwordHash = hashPassword(newPassword);
           target.updatedAt = new Date().toISOString();

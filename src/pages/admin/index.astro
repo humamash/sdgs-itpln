@@ -18,6 +18,7 @@ const bootstrapPayload = JSON.stringify({
     username: session.username,
     displayName: session.displayName,
   },
+  isVercel: Boolean(process.env.VERCEL),
   dbStatus,
   state: {
     version: db.version,
@@ -59,7 +60,10 @@ const navGroups = [
   },
   {
     title: "Sistem & Database",
-    items: [{ id: "system", label: "Audit, Keamanan & MySQL" }],
+    items: [
+      { id: "password", label: "Ganti Password" },
+      { id: "system", label: "Audit, Keamanan & MySQL" },
+    ],
   },
 ];
 ---
