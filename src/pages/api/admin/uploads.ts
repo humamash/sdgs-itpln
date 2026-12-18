@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import type { APIRoute } from "astro";
@@ -11,6 +12,9 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 const SAFE_FILENAME_RE = /^[a-z0-9][a-z0-9._-]{0,120}\.(jpg|jpeg|png|webp|gif|ico)$/;
 
 function getUploadsRoot(): string {
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), "sdgs-itpln", "uploads");
+  }
   return path.resolve(process.cwd(), "data", "uploads");
 }
 

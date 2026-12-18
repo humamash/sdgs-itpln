@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { APIRoute } from "astro";
 
@@ -24,10 +25,23 @@ export const GET: APIRoute = async ({ params, request }) => {
     return new Response("Not found", { status: 404 });
   }
 
-  const folderDir = path.resolve(process.cwd(), "data", "uploads", folder);
-  const filePath = path.resolve(folderDir, filename);
+  const candidateDirs = process.env.VERCEL
+    ? [
+        path.join(os.tmpdir(), "sdgs-itpln", "uploads", folder),
+        path.resolve(process.cwd(), "data", "uploads", folder),
+      ]
+    : [path.resolve(process.cwd(), "data", "uploads", folder)];
 
-  if (!filePath.startsWith(folderDir + path.sep) || !fs.existsSync(filePath)) {
+  let filePath: string | null = null;
+  for (const folderDir of candidateDirs) {
+    const resolved = path.resolve(folderDir, filename);
+    if (resolved.startsWith(folderDir + path.sep) && fs.existsSync(resolved)) {
+      filePath = resolved;
+      break;
+    }
+  }
+
+  if (!filePath) {
     return new Response("Not found", { status: 404 });
   }
 

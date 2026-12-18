@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { getCmsRepository } from "./db";
 import type { NewsArticleRecord } from "./db/types";
@@ -110,16 +111,22 @@ function getSyncIntervalMs(): number {
 }
 
 function isSyncDisabled(): boolean {
-  return process.env.ITPLN_DISABLE_NEWS_SYNC === "1";
+  return process.env.ITPLN_DISABLE_NEWS_SYNC === "1" || Boolean(process.env.VERCEL);
 }
 
 function getSyncStateFilePath(): string {
   const custom = process.env.CMS_NEWS_SYNC_STATE_FILE;
   if (custom) return path.resolve(custom);
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), "sdgs-itpln", "itpln-news-sync-state.json");
+  }
   return path.resolve(process.cwd(), "data", "itpln-news-sync-state.json");
 }
 
 function getNewsUploadsDir(): string {
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), "sdgs-itpln", "uploads", "news");
+  }
   return path.resolve(process.cwd(), "data", "uploads", "news");
 }
 

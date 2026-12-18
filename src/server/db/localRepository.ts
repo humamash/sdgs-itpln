@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { hashPassword, verifyPassword } from "../auth";
@@ -41,6 +42,9 @@ function getStoreState(): StoreState {
 function getDataFilePath(): string {
   const custom = process.env.CMS_DATA_FILE;
   if (custom) return path.resolve(custom);
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), "sdgs-itpln", "sdgs-cms.json");
+  }
   return path.resolve(process.cwd(), "data", "sdgs-cms.json");
 }
 
