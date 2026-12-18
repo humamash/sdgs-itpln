@@ -2,6 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { APIRoute } from "astro";
+import { isPostgresConfigured } from "../../../server/db/postgres";
+import { getUploadedFilePg } from "../../../server/db/postgresRepository";
 
 export const prerender = false;
 
@@ -23,6 +25,35 @@ export const GET: APIRoute = async ({ params, request }) => {
 
   if (!ALLOWED_FOLDERS.has(folder) || !SAFE_FILENAME_RE.test(filename)) {
     return new Response("Not found", { status: 404 });
+  }
+
+  if (isPostgresConfigured()) {
+    try {
+      const stored = await getUploadedFilePg(folder, filename);
+      if (stored) {
+        const etag = `"${stored.sizeBytes}-${Math.floor(stored.createdAt.getTime())}"`;
+        if (request.headers.get("if-none-match") === etag) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              ETag: etag,
+              "Cache-Control": "public, max-age=31536000, immutable",
+            },
+          });
+        }
+        return new Response(new Uint8Array(stored.content), {
+          status: 200,
+          headers: {
+            "Content-Type": stored.mimeType,
+            ETag: etag,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=31536000, immutable",
+          },
+        });
+      }
+    } catch {
+      // Fallback to disk check if Postgres lookup fails.
+    }
   }
 
   const candidateDirs = process.env.VERCEL

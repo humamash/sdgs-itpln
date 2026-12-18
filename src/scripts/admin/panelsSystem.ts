@@ -5,6 +5,7 @@ export interface PasswordPanelContext {
   username: string;
   displayName: string;
   isVercel?: boolean;
+  isPostgres?: boolean;
   onChangePassword: (
     currentPassword: string,
     newPassword: string
@@ -17,6 +18,14 @@ export interface SystemPanelContext extends PasswordPanelContext {
     activeDriver: string;
     localFilePath: string;
     mysqlSchemaPath: string;
+    postgresSchemaPath?: string;
+    postgresConfig?: {
+      host: string;
+      port: number;
+      database: string;
+      user: string;
+      ssl: boolean;
+    } | null;
     mysqlConfig: {
       host: string;
       port: number;
@@ -97,7 +106,7 @@ export function createPasswordCard(ctx: PasswordPanelContext): HTMLElement {
   accountBox.append(accountLeft, accountBadge);
   pwdCard.body.appendChild(accountBox);
 
-  if (ctx.isVercel) {
+  if (ctx.isVercel && !ctx.isPostgres) {
     const vercelNotice = el(
       "div",
       "p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-950 leading-relaxed"
@@ -106,10 +115,23 @@ export function createPasswordCard(ctx: PasswordPanelContext): HTMLElement {
     vercelNotice.append(
       strong,
       document.createTextNode(
-        "Penyimpanan JSON di Vercel bersifat sementara (/tmp). Perubahan password berlaku selama instance aktif, namun akan kembali ke nilai environment variable ADMIN_PASSWORD saat redeploy atau cold start. Untuk perubahan permanen di Vercel, perbarui juga ADMIN_PASSWORD di menu Settings → Environment Variables."
+        "DATABASE_URL PostgreSQL belum diatur, sehingga penyimpanan JSON di Vercel masih bersifat sementara (/tmp). Perubahan password berlaku selama instance aktif, namun akan kembali ke nilai ADMIN_PASSWORD saat redeploy atau cold start. Tambahkan DATABASE_URL (Neon / Supabase) agar perubahan tersimpan permanen."
       )
     );
     pwdCard.body.appendChild(vercelNotice);
+  } else if (ctx.isPostgres) {
+    const pgNotice = el(
+      "div",
+      "p-3.5 rounded-xl border border-emerald-300 bg-emerald-50 text-xs text-emerald-950 leading-relaxed"
+    );
+    const strong = el("strong", "font-bold", "Database PostgreSQL Aktif: ");
+    pgNotice.append(
+      strong,
+      document.createTextNode(
+        "Perubahan password disimpan permanen di tabel admin_users dan tidak akan ter-reset saat redeploy."
+      )
+    );
+    pwdCard.body.appendChild(pgNotice);
   }
 
   let currentPwd = "";
@@ -262,9 +284,14 @@ export function renderSystemPanel(
   const exportActions = el("div", "flex flex-wrap gap-2");
   exportActions.append(sqlLink, jsonLink);
 
+  const isPg = ctx.dbStatus.activeDriver === "postgres";
   const mysqlCard = createSectionCard(
-    "Penyimpanan Lokal & Kesiapan Database MySQL",
-    "Saat ini seluruh perubahan disimpan di repositori lokal agar berjalan instan dan real-time. Ketika siap menggunakan MySQL, ekspor file SQL di samping untuk mengimpor struktur 12 tabel beserta seluruh data terbarunya.",
+    isPg
+      ? "Database PostgreSQL Aktif & Backup Data"
+      : "Penyimpanan Lokal & Kesiapan Database (PostgreSQL / MySQL)",
+    isPg
+      ? "Seluruh konten website, berita, laporan, akun admin, log audit, dan file upload tersimpan permanen di PostgreSQL. Anda tetap dapat mengunduh backup SQL/JSON kapan saja."
+      : "Saat ini penyimpanan masih menggunakan file JSON lokal. Tambahkan DATABASE_URL (Neon / Supabase) di .env atau Environment Variables Vercel untuk mengaktifkan database PostgreSQL permanen secara otomatis.",
     exportActions
   );
 
@@ -272,19 +299,43 @@ export function renderSystemPanel(
   const localBox = el("div", "p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2");
   localBox.append(
     el("span", "text-[11px] font-bold uppercase tracking-wider text-slate-600", "Mode Penyimpanan Aktif"),
-    el("p", "text-sm font-black text-slate-900", ctx.dbStatus.activeDriver === "mysql" ? "MySQL Server" : "Repositori Lokal (JSON Atomik)"),
-    el("p", "text-xs text-slate-600 font-mono break-all", `File: ${ctx.dbStatus.localFilePath}`)
+    el(
+      "p",
+      `text-sm font-black ${isPg ? "text-emerald-800" : "text-slate-900"}`,
+      isPg
+        ? "PostgreSQL (Persisten)"
+        : ctx.dbStatus.activeDriver === "mysql"
+          ? "MySQL (Belum Aktif — Fallback JSON)"
+          : "Repositori Lokal (JSON Atomik)"
+    ),
+    el(
+      "p",
+      "text-xs text-slate-600 font-mono break-all",
+      isPg && ctx.dbStatus.postgresConfig
+        ? `HOST=${ctx.dbStatus.postgresConfig.host}:${ctx.dbStatus.postgresConfig.port} | DB=${ctx.dbStatus.postgresConfig.database} | SSL=${ctx.dbStatus.postgresConfig.ssl ? "ON" : "OFF"}`
+        : `File: ${ctx.dbStatus.localFilePath}`
+    )
   );
 
   const mysqlBox = el("div", "p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2");
   mysqlBox.append(
-    el("span", "text-[11px] font-bold uppercase tracking-wider text-slate-600", "Target Konfigurasi MySQL (.env)"),
+    el(
+      "span",
+      "text-[11px] font-bold uppercase tracking-wider text-slate-600",
+      isPg ? "Skema Database PostgreSQL" : "Target Aktivasi PostgreSQL (.env)"
+    ),
     el(
       "p",
-      "text-xs text-slate-700 font-mono leading-relaxed",
-      `DB_DRIVER=mysql | MYSQL_HOST=${ctx.dbStatus.mysqlConfig.host}:${ctx.dbStatus.mysqlConfig.port} | DB=${ctx.dbStatus.mysqlConfig.database} | USER=${ctx.dbStatus.mysqlConfig.user}`
+      "text-xs text-slate-700 font-mono leading-relaxed break-all",
+      isPg
+        ? `Tabel: cms_meta, admin_users, cms_sections, sdg_goals, news_articles, sdg_reports, audit_logs, uploaded_files`
+        : "DB_DRIVER=postgres | DATABASE_URL=postgresql://USER:PASSWORD@HOST/DB?sslmode=require"
     ),
-    el("p", "text-xs text-slate-600", `File skema DDL: ${ctx.dbStatus.mysqlSchemaPath}`)
+    el(
+      "p",
+      "text-xs text-slate-600",
+      `Skema PostgreSQL: ${ctx.dbStatus.postgresSchemaPath || "src/server/db/postgres-schema.sql"} | Skema MySQL: ${ctx.dbStatus.mysqlSchemaPath}`
+    )
   );
 
   statusGrid.append(localBox, mysqlBox);

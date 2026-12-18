@@ -46,6 +46,14 @@ interface BootstrapData {
     activeDriver: string;
     localFilePath: string;
     mysqlSchemaPath: string;
+    postgresSchemaPath?: string;
+    postgresConfig?: {
+      host: string;
+      port: number;
+      database: string;
+      user: string;
+      ssl: boolean;
+    } | null;
     mysqlConfig: {
       host: string;
       port: number;
@@ -551,6 +559,7 @@ export function initAdminDashboard(): void {
         username: bootstrap.user.username,
         displayName: bootstrap.user.displayName,
         isVercel: Boolean(bootstrap.isVercel),
+        isPostgres: dbStatus.activeDriver === "postgres",
         onChangePassword: async (currentPassword, newPassword) => {
           const res = await fetch("/api/admin/password", {
             method: "POST",
@@ -570,6 +579,7 @@ export function initAdminDashboard(): void {
         username: bootstrap.user.username,
         displayName: bootstrap.user.displayName,
         isVercel: Boolean(bootstrap.isVercel),
+        isPostgres: dbStatus.activeDriver === "postgres",
         auditLogs: state.auditLogs,
         dbStatus,
         onChangePassword: async (currentPassword, newPassword) => {

@@ -3,6 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import type { APIRoute } from "astro";
+import { isPostgresConfigured } from "../../../server/db/postgres";
+import {
+  deleteUploadedFilePg,
+  listUploadedFilesPg,
+  saveUploadedFilePg,
+} from "../../../server/db/postgresRepository";
 import { jsonResponse, requireAdminSession } from "../../../server/validation";
 
 export const prerender = false;
@@ -82,6 +88,14 @@ export const GET: APIRoute = async ({ url, cookies }) => {
   if (sessionOrRes instanceof Response) return sessionOrRes;
 
   const folder = resolveFolder(url.searchParams.get("folder"));
+  if (isPostgresConfigured()) {
+    try {
+      const files = await listUploadedFilesPg(folder);
+      return jsonResponse({ ok: true, folder, files });
+    } catch {
+      return jsonResponse({ ok: true, folder, files: [] });
+    }
+  }
   const folderDir = path.join(getUploadsRoot(), folder);
 
   if (!fs.existsSync(folderDir)) {
@@ -157,13 +171,28 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const outExt = detected.ext;
     const outMime = detected.mime;
 
-    const folderDir = path.join(getUploadsRoot(), folder);
-    fs.mkdirSync(folderDir, { recursive: true });
-
     const base = sanitizeBaseName(file.name || "gambar");
     const stamp = Date.now();
     const suffix = randomBytes(3).toString("hex");
     const filename = `${base}-${stamp}-${suffix}.${outExt}`;
+
+    if (isPostgresConfigured()) {
+      await saveUploadedFilePg(folder, filename, outMime, outBuffer);
+      return jsonResponse(
+        {
+          ok: true,
+          folder,
+          filename,
+          url: `/uploads/${folder}/${filename}`,
+          mime: outMime,
+          size: outBuffer.length,
+        },
+        201
+      );
+    }
+
+    const folderDir = path.join(getUploadsRoot(), folder);
+    fs.mkdirSync(folderDir, { recursive: true });
     const targetPath = path.resolve(folderDir, filename);
 
     if (!targetPath.startsWith(folderDir + path.sep)) {
@@ -202,6 +231,18 @@ export const DELETE: APIRoute = async ({ url, cookies }) => {
 
   if (!filename || !SAFE_FILENAME_RE.test(filename)) {
     return jsonResponse({ ok: false, error: "Nama berkas tidak valid." }, 400);
+  }
+
+  if (isPostgresConfigured()) {
+    try {
+      const deleted = await deleteUploadedFilePg(folder, filename);
+      if (!deleted) {
+        return jsonResponse({ ok: false, error: "Berkas tidak ditemukan." }, 404);
+      }
+      return jsonResponse({ ok: true, deleted: filename });
+    } catch {
+      return jsonResponse({ ok: false, error: "Gagal menghapus berkas." }, 500);
+    }
   }
 
   const folderDir = path.resolve(getUploadsRoot(), folder);
