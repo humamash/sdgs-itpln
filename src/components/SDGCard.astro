@@ -1,0 +1,160 @@
+---
+import type { SdgGoalRecord } from "../server/db/types";
+
+interface Props {
+  goal: SdgGoalRecord;
+}
+
+const { goal } = Astro.props;
+
+const textColorClass = goal.isDarkText ? "text-[#0F172A]" : "text-white";
+const subTextColorClass = goal.isDarkText ? "text-[#0F172A]/90" : "text-white/95";
+const dividerClass = goal.isDarkText ? "border-[#0F172A]/25" : "border-white/30";
+const btnBgClass = goal.isDarkText
+  ? "bg-[#0F172A] text-white hover:bg-black"
+  : "bg-white text-slate-900 hover:bg-slate-100";
+const badgeBoxBg = goal.isDarkText ? "bg-[#0F172A] text-white" : "bg-black/30 text-white";
+---
+
+<div
+  tabindex="0"
+  role="button"
+  aria-expanded="false"
+  aria-label={`SDG ${goal.number}: ${goal.name}`}
+  data-sdg-card
+  data-sdg-number={goal.number}
+  class="sdg-interactive-card group relative h-[370px] sm:h-[390px] w-full rounded-2xl overflow-hidden cursor-pointer select-none transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-itpln-cyan"
+>
+  <div
+    class="sdg-bg-photo absolute inset-0 bg-cover bg-center transition-transform duration-700 ease-out filter grayscale contrast-110 group-hover:scale-105 group-[.is-active]:scale-105"
+    style={`background-image: url('${goal.image}');`}
+    aria-hidden="true"
+  ></div>
+
+  <div
+    class="sdg-scrim-overlay absolute inset-0 bg-gradient-to-b from-slate-950/55 via-slate-950/60 to-slate-950/85 transition-opacity duration-300 group-hover:opacity-0 group-[.is-active]:opacity-0"
+    aria-hidden="true"
+  ></div>
+
+  <div
+    class="sdg-solid-color-layer absolute inset-0 opacity-0 group-hover:opacity-100 group-[.is-active]:opacity-100 transition-opacity duration-300 ease-out pointer-events-none"
+    style={`background-color: ${goal.colorHex};`}
+    aria-hidden="true"
+  ></div>
+
+  <!-- Idle State: Large, Sharp, Frameless Official UN SDG Logo Center-Stage -->
+  <div
+    class="sdg-idle-content absolute inset-0 p-5 flex flex-col items-center justify-center text-center z-10 transition-all duration-300 ease-out group-hover:opacity-0 group-hover:translate-y-3 group-[.is-active]:opacity-0 group-[.is-active]:translate-y-3 pointer-events-none"
+  >
+    {goal.priorityFlag && (
+      <span
+        data-i18n="grid.card.flagship"
+        class="sdg-flagship-pill absolute top-3.5 right-3.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FFD100] text-[#001730] shadow-md"
+      >
+        Unggulan ITPLN
+      </span>
+    )}
+
+    <img
+      src={goal.icon}
+      alt={`Logo SDG ${goal.number}: ${goal.nameId}`}
+      width="220"
+      height="220"
+      class="w-44 h-44 sm:w-48 sm:h-48 object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.55)] transition-transform duration-300 group-hover:scale-105"
+      loading="lazy"
+    />
+
+    <h3
+      data-lang-id={goal.nameId}
+      data-lang-en={goal.name}
+      class="sdg-idle-title font-display text-sm sm:text-base font-extrabold text-white leading-snug tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] mt-4 max-w-[230px]"
+    >
+      {goal.nameId}
+    </h3>
+
+    <span
+      class="w-10 h-1 rounded-full mt-2 block"
+      style={`background-color: ${goal.colorHex};`}
+      aria-hidden="true"
+    ></span>
+  </div>
+
+  <!-- Hover / Tap Expanded Details State -->
+  <div
+    class={`sdg-active-content absolute inset-0 p-6 flex flex-col justify-between z-20 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-[.is-active]:opacity-100 group-[.is-active]:pointer-events-auto transition-all duration-300 ease-out ${textColorClass}`}
+  >
+    <div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-display text-5xl sm:text-6xl font-black leading-none tracking-tight tabular-nums">
+          {goal.number < 10 ? `0${goal.number}` : goal.number}
+        </span>
+        <span
+          class={`sdg-active-code text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-md ${badgeBoxBg}`}
+        >
+          {goal.code}
+        </span>
+      </div>
+
+      <h3
+        data-lang-id={goal.nameId}
+        data-lang-en={goal.name}
+        class="sdg-active-name font-display text-lg sm:text-xl font-black leading-snug tracking-tight mt-3"
+      >
+        {goal.nameId}
+      </h3>
+      <p
+        data-lang-id={goal.name}
+        data-lang-en={goal.nameId}
+        class={`sdg-active-name-id text-xs font-bold mt-0.5 ${subTextColorClass}`}
+      >
+        {goal.name}
+      </p>
+
+      <p
+        data-lang-id={goal.mandate}
+        data-lang-en={goal.unMandateTitle || goal.name}
+        class={`sdg-active-mandate text-xs leading-relaxed mt-2.5 line-clamp-3 ${subTextColorClass}`}
+      >
+        {goal.mandate}
+      </p>
+    </div>
+
+    <div>
+      <div class={`border-t ${dividerClass} my-3 pt-3 flex items-center justify-between text-xs`}>
+        <div>
+          <span data-i18n="grid.card.actions" class="block text-[10px] font-bold uppercase tracking-wider opacity-90">
+            Aksi Nyata
+          </span>
+          <span
+            class="sdg-active-actions text-sm font-black tabular-nums"
+            data-lang-id={`${goal.actions} Program`}
+            data-lang-en={`${goal.actions} Programs`}
+          >
+            {goal.actions} Program
+          </span>
+        </div>
+
+        <div class="text-right">
+          <span data-i18n="grid.card.publications" class="block text-[10px] font-bold uppercase tracking-wider opacity-90">
+            Publikasi
+          </span>
+          <span
+            class="sdg-active-publications text-sm font-black tabular-nums"
+            data-lang-id={`${goal.publications} Jurnal`}
+            data-lang-en={`${goal.publications} Journals`}
+          >
+            {goal.publications} Jurnal
+          </span>
+        </div>
+      </div>
+
+      <a
+        href={`/sdgs/${goal.number}`}
+        data-i18n="grid.card.btn"
+        class={`sdg-read-more-btn w-full py-2.5 px-4 text-xs font-extrabold uppercase tracking-wider text-center rounded-xl transition-colors duration-150 min-h-[44px] flex items-center justify-center shadow-md ${btnBgClass} focus-visible:outline-2 focus-visible:outline-white`}
+      >
+        Lihat Program &amp; Capaian
+      </a>
+    </div>
+  </div>
+</div>

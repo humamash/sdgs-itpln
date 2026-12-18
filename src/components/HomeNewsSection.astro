@@ -1,0 +1,488 @@
+---
+import type { NewsArticleRecord } from "../server/db/types";
+
+interface Props {
+  news: NewsArticleRecord[];
+}
+
+const { news } = Astro.props;
+
+interface HomeNewsCategory {
+  id: string;
+  labelId: string;
+  labelEn: string;
+  color: string;
+  match: (item: NewsArticleRecord) => boolean;
+}
+
+const categoryDefs: HomeNewsCategory[] = [
+  {
+    id: "all",
+    labelId: "Semua Berita",
+    labelEn: "All News",
+    color: "#003B73",
+    match: () => true,
+  },
+  {
+    id: "energy",
+    labelId: "Riset & Energi Bersih",
+    labelEn: "Research & Clean Energy",
+    color: "#0F9D58",
+    match: (n) =>
+      /energi|lingkungan|riset/i.test(n.category) ||
+      n.sdgNumbers.some((s) => s === 7 || s === 13),
+  },
+  {
+    id: "education",
+    labelId: "Pendidikan & Beasiswa",
+    labelEn: "Education & Scholarships",
+    color: "#C5192D",
+    match: (n) =>
+      /pendidikan|beasiswa|akademik/i.test(n.category) ||
+      n.sdgNumbers.includes(4),
+  },
+  {
+    id: "community",
+    labelId: "Pengabdian Masyarakat",
+    labelEn: "Community Outreach",
+    color: "#FD6925",
+    match: (n) =>
+      /pengabdian/i.test(n.category) ||
+      n.sdgNumbers.some((s) => s === 1 || s === 3 || s === 11),
+  },
+  {
+    id: "partnership",
+    labelId: "Kemitraan & Kolaborasi",
+    labelEn: "Partnerships & Global",
+    color: "#19486A",
+    match: (n) =>
+      /kemitraan|kolaborasi/i.test(n.category) ||
+      n.sdgNumbers.includes(17),
+  },
+  {
+    id: "awards",
+    labelId: "Seminar & Prestasi",
+    labelEn: "Forums & Achievements",
+    color: "#0284C7",
+    match: (n) => /seminar|prestasi|penghargaan|forum/i.test(n.category),
+  },
+];
+
+const categoryCounts = categoryDefs.map((cat) => ({
+  id: cat.id,
+  labelId: cat.labelId,
+  labelEn: cat.labelEn,
+  color: cat.color,
+  count: news.filter(cat.match).length,
+}));
+
+// Keep compact JSON payload for instant client-side category switching & live SSE updates
+const compactNews = news.slice(0, 80).map((n) => ({
+  id: n.id,
+  slug: n.slug || n.id,
+  title: n.title,
+  category: n.category,
+  summary: n.summary,
+  publishedDate: n.publishedDate,
+  author: n.author,
+  image: n.image || "/images/gedung-itpln.jpg",
+  sdgNumbers: n.sdgNumbers || [],
+}));
+
+const initialCards = compactNews.slice(0, 6);
+const bootstrapJson = JSON.stringify(compactNews);
+---
+
+<section
+  id="berita-beranda"
+  class="py-16 lg:py-24 bg-white border-b border-slate-200 overflow-hidden scroll-mt-24"
+  aria-labelledby="home-news-heading"
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-9">
+      <div class="max-w-2xl space-y-2.5">
+        <span
+          data-lang-id="KABAR & AKSI TERBARU KAMPUS"
+          data-lang-en="LATEST CAMPUS STORIES & ACTIONS"
+          class="text-xs font-extrabold uppercase tracking-[0.2em] text-[#005580] block"
+        >
+          KABAR &amp; AKSI TERBARU KAMPUS
+        </span>
+
+        <h2
+          id="home-news-heading"
+          class="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.12]"
+        >
+          <span data-lang-id="Cerita &amp; Aksi. " data-lang-en="Stories &amp; Impact. ">
+            Cerita &amp; Aksi.{" "}
+          </span>
+          <span
+            data-lang-id="Kabar terbaru SDGs ITPLN."
+            data-lang-en="Latest from ITPLN SDGs."
+            class="sdg-text-gradient"
+          >
+            Kabar terbaru SDGs ITPLN.
+          </span>
+        </h2>
+        <p
+          data-lang-id="Jelajahi sorotan kegiatan riset energi bersih, beasiswa, pengabdian masyarakat, hingga kolaborasi internasional berdasarkan kategori."
+          data-lang-en="Explore clean energy research highlights, scholarships, community outreach, and global collaborations organized by category."
+          class="text-sm sm:text-base text-slate-600 pt-1 leading-relaxed"
+        >
+          Jelajahi sorotan kegiatan riset energi bersih, beasiswa, pengabdian masyarakat, hingga kolaborasi internasional berdasarkan kategori.
+        </p>
+      </div>
+
+      <a
+        href="/news"
+        class="min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#00274D] hover:bg-[#003B73] text-white font-display text-xs sm:text-sm font-extrabold uppercase tracking-wider shadow-sm transition-colors self-start lg:self-end shrink-0"
+      >
+        <span data-lang-id="Lihat Semua Berita" data-lang-en="View All News">
+          Lihat Semua Berita
+        </span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+
+    <!-- Interactive Category Filter Tabs -->
+    <div
+      id="home-news-tabs"
+      role="tablist"
+      aria-label="Filter Kategori Berita Beranda"
+      class="flex flex-wrap items-center gap-2 mb-8"
+    >
+      {categoryCounts.map((cat, idx) => (
+        <button
+          type="button"
+          role="tab"
+          data-home-news-cat={cat.id}
+          data-cat-color={cat.color}
+          aria-selected={idx === 0 ? "true" : "false"}
+          class={`home-news-tab min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold whitespace-nowrap inline-flex items-center gap-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-itpln-cyan ${
+            idx === 0
+              ? "bg-[#00274D] text-white border-[#00274D] shadow-sm"
+              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-300"
+          }`}
+        >
+          <span
+            class="w-2.5 h-2.5 rounded-full shrink-0"
+            style={`background-color: ${idx === 0 ? "#38BDF8" : cat.color};`}
+            aria-hidden="true"
+          ></span>
+          <span data-lang-id={cat.labelId} data-lang-en={cat.labelEn}>
+            {cat.labelId}
+          </span>
+          <span
+            class={`home-news-tab-count px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
+              idx === 0 ? "bg-white/20 text-white" : "bg-white text-slate-600 border border-slate-200"
+            }`}
+          >
+            {cat.count}
+          </span>
+        </button>
+      ))}
+    </div>
+
+    <!-- Categorized News Grid -->
+    <div
+      id="home-news-grid"
+      class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+    >
+      {initialCards.map((item) => (
+        <article class="group flex flex-col justify-between bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+          <a
+            href={`/news/${item.slug}`}
+            class="relative block h-48 sm:h-52 bg-slate-100 overflow-hidden"
+          >
+            <img
+              src={item.image}
+              alt={item.title}
+              width="640"
+              height="400"
+              loading="lazy"
+              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#001730]/90 backdrop-blur-xs text-[11px] font-extrabold text-white shadow-sm">
+              {item.category}
+            </span>
+          </a>
+
+          <div class="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <time
+                  datetime={item.publishedDate}
+                  class="text-xs font-bold text-[#005580] tabular-nums"
+                >
+                  {item.publishedDate}
+                </time>
+                <div class="flex items-center gap-1">
+                  {item.sdgNumbers.slice(0, 3).map((num) => (
+                    <img
+                      src={`/sdg-icons/sdg-${num}.jpg`}
+                      alt={`SDG ${num}`}
+                      width="24"
+                      height="24"
+                      loading="lazy"
+                      class="w-6 h-6 object-cover shadow-xs"
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <h3 class="font-display text-base sm:text-lg font-extrabold text-slate-900 leading-snug line-clamp-2">
+                <a
+                  href={`/news/${item.slug}`}
+                  class="hover:text-[#005580] transition-colors"
+                >
+                  {item.title}
+                </a>
+              </h3>
+
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-3">
+                {item.summary}
+              </p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-slate-500 truncate">{item.author}</span>
+              <a
+                href={`/news/${item.slug}`}
+                data-lang-id="Baca Selengkapnya →"
+                data-lang-en="Read More →"
+                class="font-extrabold text-[#005580] hover:text-[#00274D] shrink-0"
+              >
+                Baca Selengkapnya →
+              </a>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+
+  <script id="home-news-bootstrap" type="application/json" set:html={bootstrapJson}></script>
+</section>
+
+<script>
+  import { getCurrentLang } from "../utils/i18n";
+
+  interface CompactHomeNews {
+    id: string;
+    slug: string;
+    title: string;
+    category: string;
+    summary: string;
+    publishedDate: string;
+    author: string;
+    image: string;
+    sdgNumbers: number[];
+  }
+
+  let homeNewsAbort: AbortController | null = null;
+
+  function matchesCategory(item: CompactHomeNews, cat: string): boolean {
+    if (cat === "all") return true;
+    const nums = item.sdgNumbers || [];
+    if (cat === "energy") {
+      return /energi|lingkungan|riset/i.test(item.category) || nums.includes(7) || nums.includes(13);
+    }
+    if (cat === "education") {
+      return /pendidikan|beasiswa|akademik/i.test(item.category) || nums.includes(4);
+    }
+    if (cat === "community") {
+      return /pengabdian/i.test(item.category) || nums.includes(1) || nums.includes(3) || nums.includes(11);
+    }
+    if (cat === "partnership") {
+      return /kemitraan|kolaborasi/i.test(item.category) || nums.includes(17);
+    }
+    if (cat === "awards") {
+      return /seminar|prestasi|penghargaan|forum/i.test(item.category);
+    }
+    return true;
+  }
+
+  function initHomeNewsSection() {
+    const bootstrapEl = document.getElementById("home-news-bootstrap");
+    const gridEl = document.getElementById("home-news-grid");
+    const tabsWrap = document.getElementById("home-news-tabs");
+    if (!bootstrapEl || !gridEl || !tabsWrap) return;
+
+    homeNewsAbort?.abort();
+    homeNewsAbort = new AbortController();
+    const { signal } = homeNewsAbort;
+
+    let items: CompactHomeNews[] = [];
+    try {
+      items = JSON.parse(bootstrapEl.textContent || "[]");
+    } catch {
+      items = [];
+    }
+    let activeCat = "all";
+
+    const renderCards = () => {
+      const isEn = getCurrentLang() === "en";
+      const filtered = items.filter((it) => matchesCategory(it, activeCat)).slice(0, 6);
+      gridEl.replaceChildren();
+
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className =
+          "col-span-full rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-sm text-slate-600";
+        empty.textContent = isEn
+          ? "No stories published in this category yet."
+          : "Belum ada berita pada kategori ini.";
+        gridEl.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const card = document.createElement("article");
+        card.className =
+          "group flex flex-col justify-between bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300";
+
+        const thumbLink = document.createElement("a");
+        thumbLink.href = `/news/${item.slug || item.id}`;
+        thumbLink.className = "relative block h-48 sm:h-52 bg-slate-100 overflow-hidden";
+
+        const img = document.createElement("img");
+        img.src = item.image || "/images/gedung-itpln.jpg";
+        img.alt = item.title;
+        img.width = 640;
+        img.height = 400;
+        img.loading = "lazy";
+        img.className =
+          "w-full h-full object-cover transition-transform duration-500 group-hover:scale-105";
+
+        const badge = document.createElement("span");
+        badge.className =
+          "absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#001730]/90 backdrop-blur-xs text-[11px] font-extrabold text-white shadow-sm";
+        badge.textContent = item.category;
+        thumbLink.append(img, badge);
+
+        const body = document.createElement("div");
+        body.className = "p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4";
+
+        const top = document.createElement("div");
+        top.className = "space-y-3";
+
+        const meta = document.createElement("div");
+        meta.className = "flex items-center justify-between gap-2";
+
+        const time = document.createElement("time");
+        time.dateTime = item.publishedDate;
+        time.className = "text-xs font-bold text-[#005580] tabular-nums";
+        time.textContent = item.publishedDate;
+
+        const icons = document.createElement("div");
+        icons.className = "flex items-center gap-1";
+        (item.sdgNumbers || []).slice(0, 3).forEach((num) => {
+          const ic = document.createElement("img");
+          ic.src = `/sdg-icons/sdg-${num}.jpg`;
+          ic.alt = `SDG ${num}`;
+          ic.width = 24;
+          ic.height = 24;
+          ic.loading = "lazy";
+          ic.className = "w-6 h-6 object-cover shadow-xs";
+          icons.appendChild(ic);
+        });
+        meta.append(time, icons);
+
+        const h3 = document.createElement("h3");
+        h3.className =
+          "font-display text-base sm:text-lg font-extrabold text-slate-900 leading-snug line-clamp-2";
+        const aTitle = document.createElement("a");
+        aTitle.href = `/news/${item.slug || item.id}`;
+        aTitle.className = "hover:text-[#005580] transition-colors";
+        aTitle.textContent = item.title;
+        h3.appendChild(aTitle);
+
+        const summary = document.createElement("p");
+        summary.className = "text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-3";
+        summary.textContent = item.summary;
+
+        top.append(meta, h3, summary);
+
+        const footer = document.createElement("div");
+        footer.className =
+          "pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs";
+
+        const author = document.createElement("span");
+        author.className = "font-semibold text-slate-500 truncate";
+        author.textContent = item.author;
+
+        const readMore = document.createElement("a");
+        readMore.href = `/news/${item.slug || item.id}`;
+        readMore.className = "font-extrabold text-[#005580] hover:text-[#00274D] shrink-0";
+        readMore.textContent = isEn ? "Read More →" : "Baca Selengkapnya →";
+
+        footer.append(author, readMore);
+        body.append(top, footer);
+        card.append(thumbLink, body);
+        gridEl.appendChild(card);
+      });
+    };
+
+    const syncTabs = () => {
+      const buttons = tabsWrap.querySelectorAll<HTMLButtonElement>(".home-news-tab");
+      buttons.forEach((btn) => {
+        const cat = btn.getAttribute("data-home-news-cat") || "all";
+        const isActive = cat === activeCat;
+        const catColor = btn.getAttribute("data-cat-color") || "#003B73";
+        btn.setAttribute("aria-selected", String(isActive));
+        btn.className = `home-news-tab min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold whitespace-nowrap inline-flex items-center gap-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-itpln-cyan ${
+          isActive
+            ? "bg-[#00274D] text-white border-[#00274D] shadow-sm"
+            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-300"
+        }`;
+        const dot = btn.querySelector<HTMLElement>("span:first-child");
+        if (dot) dot.style.backgroundColor = isActive ? "#38BDF8" : catColor;
+        const countBadge = btn.querySelector<HTMLElement>(".home-news-tab-count");
+        if (countBadge) {
+          countBadge.textContent = String(
+            items.filter((it) => matchesCategory(it, cat)).length
+          );
+          countBadge.className = `home-news-tab-count px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
+            isActive
+              ? "bg-white/20 text-white"
+              : "bg-white text-slate-600 border border-slate-200"
+          }`;
+        }
+      });
+    };
+
+    tabsWrap.addEventListener(
+      "click",
+      (ev) => {
+        const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+          ".home-news-tab"
+        );
+        if (!btn) return;
+        activeCat = btn.getAttribute("data-home-news-cat") || "all";
+        syncTabs();
+        renderCards();
+      },
+      { signal }
+    );
+
+    window.addEventListener("itpln:langchange", renderCards, { signal });
+
+    (window as any).__itplnPatchHomeNews = (nextNews: CompactHomeNews[]) => {
+      items = (nextNews || []).slice(0, 80).map((n) => ({
+        id: n.id,
+        slug: n.slug || n.id,
+        title: n.title,
+        category: n.category,
+        summary: n.summary,
+        publishedDate: n.publishedDate,
+        author: n.author,
+        image: n.image || "/images/gedung-itpln.jpg",
+        sdgNumbers: n.sdgNumbers || [],
+      }));
+      syncTabs();
+      renderCards();
+    };
+  }
+
+  document.addEventListener("astro:page-load", initHomeNewsSection);
+</script>

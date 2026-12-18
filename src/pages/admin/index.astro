@@ -1,0 +1,295 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { getCmsRepository, getDatabaseConfigStatus } from "../../server/db";
+
+export const prerender = false;
+
+const session = Astro.locals.adminSession;
+if (!session) {
+  return Astro.redirect("/admin/login", 302);
+}
+
+const repo = getCmsRepository();
+const db = await repo.getFullDatabase();
+const dbStatus = getDatabaseConfigStatus();
+
+const bootstrapPayload = JSON.stringify({
+  user: {
+    username: session.username,
+    displayName: session.displayName,
+  },
+  dbStatus,
+  state: {
+    version: db.version,
+    updatedAt: db.updatedAt,
+    siteSettings: db.siteSettings,
+    heroSlides: db.heroSlides,
+    campusProfile: db.campusProfile,
+    rankings: db.rankings,
+    stats: db.stats,
+    partners: db.partners,
+    sdgGoals: db.sdgGoals,
+    news: [...(db.news || [])].sort(
+      (a, b) =>
+        b.publishedDate.localeCompare(a.publishedDate) ||
+        b.createdAt.localeCompare(a.createdAt)
+    ),
+    reports: [...(db.reports || [])].sort(
+      (a, b) => a.year - b.year || a.sortOrder - b.sortOrder
+    ),
+    auditLogs: db.auditLogs,
+  },
+});
+
+const navGroups = [
+  {
+    title: "Konten Publik",
+    items: [
+      { id: "rankings", label: "Peringkat THE Impact" },
+      { id: "sdgs", label: "17 SDGs & Program" },
+      { id: "news", label: "Berita & News Portal" },
+      { id: "reports", label: "Laporan SDGs (Reports)" },
+      { id: "hero", label: "Hero Banner Utama" },
+      { id: "logos", label: "Logo Website" },
+      { id: "campus", label: "Profil Kampus" },
+      { id: "stats", label: "Metrik Capaian" },
+      { id: "partners", label: "Mitra Kolaborasi" },
+      { id: "footer", label: "Identitas & Footer" },
+    ],
+  },
+  {
+    title: "Sistem & Database",
+    items: [{ id: "system", label: "Audit, Keamanan & MySQL" }],
+  },
+];
+---
+
+<Layout
+  title="Studio Admin - SDGs Center ITPLN"
+  description="Workspace pengelolaan konten website, 17 SDGs, dan peringkat THE Impact Rankings SDGs Center ITPLN."
+  skipTarget="#admin-main"
+  enableViewTransitions={false}
+>
+  <div class="min-h-screen flex flex-col lg:flex-row bg-[#F4F6F9] text-slate-900">
+    <!-- Left Studio Rail (Desktop Sidebar / Mobile Top Navigation) -->
+    <aside
+      aria-label="Navigasi Studio Admin"
+      class="w-full lg:w-[272px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen"
+    >
+      <div class="flex flex-col min-h-0 flex-1">
+        <!-- Brand Header -->
+        <div class="px-4 sm:px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+          <a
+            href="/"
+            data-astro-reload
+            class="flex items-center gap-3 min-w-0 focus-visible:outline-2 focus-visible:outline-itpln-cyan"
+          >
+            <img
+              id="admin-sidebar-logo"
+              src={db.siteSettings.navbarLogo || "/images/logo-sdgs-center-itpln.png"}
+              alt="Logo Resmi Institut Teknologi PLN"
+              width="40"
+              height="40"
+              class="h-10 w-10 object-contain shrink-0"
+            />
+            <div class="min-w-0">
+              <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 leading-none">
+                SDGs Center ITPLN
+              </span>
+              <span class="block text-sm font-black text-[#00274D] tracking-tight truncate mt-0.5">
+                Studio Pengelola Web
+              </span>
+            </div>
+          </a>
+
+          <div class="flex lg:hidden items-center gap-2 shrink-0">
+            <a
+              href="/"
+              data-astro-reload
+              target="_blank"
+              rel="noopener noreferrer"
+              class="min-h-[40px] inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+            >
+              Web Publik
+            </a>
+            <button
+              type="button"
+              id="mobile-logout-btn"
+              class="admin-logout-trigger min-h-[40px] inline-flex items-center px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-bold text-red-800"
+            >
+              Keluar
+            </button>
+          </div>
+        </div>
+
+        <!-- Rail Menu -->
+        <nav
+          id="admin-tablist"
+          role="tablist"
+          aria-label="Bagian Pengelolaan Website"
+          class="px-3 sm:px-4 py-3 lg:py-4 flex lg:flex-col gap-1.5 lg:gap-5 overflow-x-auto lg:overflow-y-auto"
+        >
+          {navGroups.map((group) => (
+            <div class="flex lg:flex-col gap-1.5 shrink-0">
+              <span class="hidden lg:block px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-500 mb-1">
+                {group.title}
+              </span>
+              {group.items.map((item, idx) => {
+                const isFirst = group.title === "Konten Publik" && idx === 0;
+                return (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`tab-btn-${item.id}`}
+                    data-admin-tab={item.id}
+                    aria-selected={isFirst ? "true" : "false"}
+                    aria-controls="admin-workspace-stage"
+                    tabindex={isFirst ? 0 : -1}
+                    class={`admin-tab-btn min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap text-left transition-colors flex items-center justify-between gap-2 ${
+                      isFirst
+                        ? "bg-[#00274D] text-white"
+                        : "bg-slate-50 lg:bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-200 lg:border-0"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      <!-- Rail Footer Status & Session -->
+      <div class="hidden lg:block p-4 border-t border-slate-200 bg-slate-50/70 space-y-3">
+        <div
+          id="sse-status-badge"
+          class="px-3 py-2 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-2 text-xs"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="sse-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span>
+            <span id="sse-status-text" class="font-bold text-slate-800 truncate">Menghubungkan...</span>
+          </div>
+          <span
+            id="cms-version-badge"
+            class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700 tabular-nums shrink-0"
+          >
+            v{db.version}
+          </span>
+        </div>
+
+        <div class="text-[11px] text-slate-600 px-1">
+          <span class="block font-bold text-slate-900 truncate">{session.displayName}</span>
+          <span>Akun: {session.username}</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <a
+            href="/"
+            data-astro-reload
+            target="_blank"
+            rel="noopener noreferrer"
+            class="min-h-[42px] inline-flex items-center justify-center px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors"
+          >
+            Web Publik
+          </a>
+          <button
+            type="button"
+            id="admin-logout-btn"
+            class="admin-logout-trigger min-h-[42px] inline-flex items-center justify-center px-3 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-bold text-red-800 transition-colors"
+          >
+            Keluar
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Studio Canvas -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Sticky Workspace Action Header -->
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-8 py-3.5">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 id="workspace-view-title" class="text-base sm:text-xl font-black text-slate-900 tracking-tight">
+                Peringkat THE Impact Rankings
+              </h1>
+              <span
+                id="workspace-dirty-badge"
+                class="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700"
+              >
+                Tersimpan &amp; Sinkron
+              </span>
+            </div>
+            <p id="workspace-view-desc" class="text-xs text-slate-600 mt-0.5">
+              Perubahan yang disimpan langsung memperbarui halaman publik secara real-time.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <button
+              type="button"
+              id="workspace-primary-save-btn"
+              class="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#00274D] hover:bg-[#003B73] disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors"
+            >
+              Simpan &amp; Sinkronkan
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="admin-main" tabindex="-1" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+        <div
+          id="admin-feedback-banner"
+          role="status"
+          aria-live="polite"
+          hidden
+          class="p-4 rounded-xl border text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3"
+        ></div>
+
+        <div
+          id="admin-remote-sync-banner"
+          role="status"
+          aria-live="polite"
+          hidden
+          class="p-4 rounded-xl border border-sky-300 bg-sky-50 text-sky-900 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>Data website baru saja diperbarui dari sesi lain.</span>
+          <button
+            type="button"
+            id="admin-reload-remote-btn"
+            class="min-h-[40px] px-4 py-2 rounded-lg bg-[#00274D] text-white text-xs font-bold hover:bg-[#003B73]"
+          >
+            Muat Data Terbaru
+          </button>
+        </div>
+
+        <section id="admin-workspace-stage" role="tabpanel" class="space-y-6"></section>
+      </main>
+    </div>
+  </div>
+
+  <script id="admin-bootstrap" type="application/json" set:html={bootstrapPayload}></script>
+</Layout>
+
+<script>
+  import { initAdminDashboard } from "../../scripts/adminDashboard";
+
+  function bootAdmin() {
+    initAdminDashboard();
+  }
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootAdmin);
+  } else {
+    bootAdmin();
+  }
+</script>

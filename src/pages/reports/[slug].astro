@@ -1,0 +1,742 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navbar from "../../components/Navbar.astro";
+import Footer from "../../components/Footer.astro";
+import { getCmsRepository } from "../../server/db";
+import { parseNewsBodyBlocks } from "../../utils/newsBodyBlocks";
+import { localizeChapterTitle, localizeReportTheme } from "../../utils/i18n";
+
+export const prerender = false;
+
+const slug = (Astro.params.slug || "").trim().toLowerCase();
+const state = await getCmsRepository().getPublicState();
+const report = state.reports.find((r) => r.slug.toLowerCase() === slug);
+
+if (!report) {
+  return Astro.redirect("/reports", 302);
+}
+
+const isAuthenticated = Boolean(Astro.locals.adminSession);
+const goalMap = new Map(state.sdgGoals.map((g) => [g.number, g]));
+const sortedEditions = [...state.reports].sort(
+  (a, b) => b.year - a.year || b.sortOrder - a.sortOrder
+);
+const blocks = parseNewsBodyBlocks(report.content || report.summary || "", report.title);
+const hasProtectedReader = Boolean(report.pageCount && report.pageCount > 0);
+const chapters = report.chapters || [];
+
+const defaultCoverByYear = `/images/reports/cover-${report.year}.jpg`;
+const coverSrc =
+  report.coverImage && report.coverImage.startsWith("/images/reports/")
+    ? report.coverImage
+    : defaultCoverByYear;
+
+const defaultPreviewMetaByYear: Record<
+  number,
+  Array<{ src: string; page: number; labelId: string; labelEn: string }>
+> = {
+  2021: [
+    { src: "/images/reports/preview-2021-1.jpg", page: 4, labelId: "Fakta & Data ITPLN 2021 (Hal. 4)", labelEn: "ITPLN 2021 Facts & Data (p. 4)" },
+    { src: "/images/reports/preview-2021-2.jpg", page: 21, labelId: "SDG 7: Energi Bersih & PLTS (Hal. 21)", labelEn: "SDG 7: Clean Energy & Solar PV (p. 21)" },
+    { src: "/images/reports/preview-2021-3.jpg", page: 33, labelId: "SDG 9: Inovasi SNEKTI 2021 (Hal. 33)", labelEn: "SDG 9: SNEKTI 2021 Innovation (p. 33)" },
+  ],
+  2022: [
+    { src: "/images/reports/preview-2022-1.jpg", page: 7, labelId: "SDG 1: Program Beasiswa 2022 (Hal. 7)", labelEn: "SDG 1: 2022 Scholarship Programs (p. 7)" },
+    { src: "/images/reports/preview-2022-2.jpg", page: 25, labelId: "SDG 7: Penerapan PLTS & PLTMH (Hal. 25)", labelEn: "SDG 7: Solar & Microhydro Deployment (p. 25)" },
+    { src: "/images/reports/preview-2022-3.jpg", page: 36, labelId: "SDG 17: Kemitraan BUMN & Global (Hal. 36)", labelEn: "SDG 17: SOE & Global Partnerships (p. 36)" },
+  ],
+  2023: [
+    { src: "/images/reports/preview-2023-1.jpg", page: 4, labelId: "Fakta & Data 4 Fakultas 2023 (Hal. 4)", labelEn: "4 Faculties Facts & Data 2023 (p. 4)" },
+    { src: "/images/reports/preview-2023-2.jpg", page: 18, labelId: "SDG 3: RELASI Kesehatan Mental (Hal. 18)", labelEn: "SDG 3: Mental Health RELASI (p. 18)" },
+    { src: "/images/reports/preview-2023-3.jpg", page: 40, labelId: "SDG 17: Jejaring Kemitraan Global (Hal. 40)", labelEn: "SDG 17: Global Partnership Network (p. 40)" },
+  ],
+  2024: [
+    { src: "/images/reports/preview-2024-1.jpg", page: 4, labelId: "Facts & Data 6 Unit Akademik 2024 (Hal. 4)", labelEn: "6 Academic Units Facts & Data 2024 (p. 4)" },
+    { src: "/images/reports/preview-2024-2.jpg", page: 11, labelId: "SDG 1: Scholarship Program 2024 (Hal. 11)", labelEn: "SDG 1: 2024 Scholarship Program (p. 11)" },
+    { src: "/images/reports/preview-2024-3.jpg", page: 45, labelId: "SDG 17: MoU University of Auckland (Hal. 45)", labelEn: "SDG 17: University of Auckland MoU (p. 45)" },
+  ],
+};
+
+const editionPreviews = defaultPreviewMetaByYear[report.year] || [];
+
+const cleanTheme = (report.theme || "")
+  .replace(/\s*[•·]\s*\d+\s*(Halaman|Pages)\b/gi, "")
+  .trim();
+const themeBaseId = cleanTheme || `Laporan Tahunan ${report.year}`;
+const themeBaseEn = localizeReportTheme(themeBaseId, "en");
+
+const sdgChapterPageMap = new Map<number, number>();
+chapters.forEach((ch) => {
+  if (ch.sdgNumber && !sdgChapterPageMap.has(ch.sdgNumber)) {
+    sdgChapterPageMap.set(ch.sdgNumber, ch.page);
+  }
+});
+
+const pageMeta = JSON.stringify({
+  version: state.version,
+  page: "report-detail",
+  reportSlug: report.slug,
+});
+
+const sdgSpectrumColors = [
+  "#E5243B",
+  "#DDA63A",
+  "#4C9F38",
+  "#C5192D",
+  "#FF3A21",
+  "#26BDE2",
+  "#FCC30B",
+  "#A21942",
+  "#FD6925",
+  "#DD1367",
+  "#FD9D24",
+  "#BF8B2E",
+  "#3F7E44",
+  "#0A97D9",
+  "#56C02B",
+  "#00689D",
+  "#19486A",
+];
+---
+
+<Layout
+  title={`${report.title} - SDGs Center ${state.siteSettings.institutionName}`}
+  description={report.summary}
+>
+  <Navbar
+    siteSettings={state.siteSettings}
+    reports={state.reports}
+    isAuthenticated={isAuthenticated}
+  />
+
+  <main id="main-content" tabindex="-1" class="flex-1 flex flex-col w-full bg-[#F8FAFC]">
+    <!-- Clean, Direct Report Masthead (Simple, To The Point, Editorial Typography) -->
+    <section class="relative w-full bg-[#061D38] text-white overflow-hidden">
+      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-300 mb-6">
+          <a href="/" class="hover:text-[#38BDF8] transition-colors">SDGs ITPLN</a>
+          <span aria-hidden="true">/</span>
+          <a href="/reports" class="hover:text-[#38BDF8] transition-colors">Reports</a>
+          <span aria-hidden="true">/</span>
+          <span id="report-detail-breadcrumb" class="text-white font-bold" aria-current="page">
+            {report.title}
+          </span>
+        </nav>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div class="lg:col-span-7 space-y-5">
+            <span
+              id="report-detail-theme"
+              data-lang-id={themeBaseId}
+              data-lang-en={themeBaseEn}
+              class="text-xs font-extrabold uppercase tracking-[0.2em] text-[#38BDF8] block"
+            >
+              {themeBaseId}
+            </span>
+
+            <h1
+              id="report-detail-title"
+              class="font-display text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.1]"
+            >
+              <span>SDGs Report ITPLN. </span>
+              <span
+                data-lang-id={`Edisi ${report.year}.`}
+                data-lang-en={`${report.year} Edition.`}
+                class="sdg-text-gradient-light"
+              >
+                Edisi {report.year}.
+              </span>
+            </h1>
+
+            {report.subtitle && (
+              <p
+                id="report-detail-subtitle"
+                class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl"
+              >
+                {report.subtitle}
+              </p>
+            )}
+
+            <div class="pt-2 flex flex-wrap items-center gap-4">
+              {hasProtectedReader && (
+                <a
+                  href="#report-pdf-studio"
+                  class="min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#00A3E0] hover:bg-[#38BDF8] text-[#02162B] font-display text-xs sm:text-sm font-black uppercase tracking-wider transition-colors shadow-sm"
+                >
+                  <span data-i18n="reports.readInteractiveBtn">Baca Laporan</span>
+                  <span aria-hidden="true">↓</span>
+                </a>
+              )}
+
+              <a
+                href="/reports"
+                class="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-200 hover:text-[#38BDF8] transition-colors"
+              >
+                <span aria-hidden="true">←</span>
+                <span data-i18n="reports.allReportsBtn">Semua Laporan</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Authentic Full PDF Cover Page Showcase -->
+          <div class="lg:col-span-5 flex justify-center lg:justify-end">
+            <div class="relative w-full max-w-[300px] sm:max-w-[330px] rounded-2xl overflow-hidden bg-white shadow-[0_24px_55px_-12px_rgba(0,0,0,0.65)] ring-1 ring-white/25 select-none">
+              <img
+                id="report-detail-cover-img"
+                src={coverSrc}
+                alt={`Sampul Asli ${report.title}`}
+                width="720"
+                height="1018"
+                draggable="false"
+                class="w-full h-auto block object-contain pointer-events-none select-none"
+              />
+              <div
+                class="grid grid-cols-[repeat(17,minmax(0,1fr))] h-1.5"
+                aria-hidden="true"
+              >
+                {sdgSpectrumColors.map((hex) => (
+                  <div style={`background-color: ${hex};`} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="relative z-10 grid grid-cols-[repeat(17,minmax(0,1fr))] h-1.5 pointer-events-none"
+        aria-hidden="true"
+      >
+        {sdgSpectrumColors.map((hex) => (
+          <div style={`background-color: ${hex};`} />
+        ))}
+      </div>
+    </section>
+
+    <!-- Protected Interactive Canvas Document Reader Studio (Zero Public Download Access) -->
+    <section
+      id="report-pdf-studio"
+      hidden={!hasProtectedReader}
+      class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 scroll-mt-24 select-none"
+      aria-label="Pembaca Laporan Interaktif Terproteksi"
+    >
+      <div
+        id="report-pdf-studio-shell"
+        data-report-slug={report.slug}
+        data-page-count={String(report.pageCount || 1)}
+        class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-xl"
+      >
+        <!-- Studio Command Bar (View-Only Navigation & Zoom, ZERO Download or Open-Tab Controls) -->
+        <div class="bg-[#041A36] text-white px-4 sm:px-6 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h2 class="font-display text-xs sm:text-sm font-black text-white truncate">
+              {report.title}
+            </h2>
+            {report.pageCount && (
+              <span
+                id="pdf-studio-page-badge"
+                class="px-2.5 py-0.5 rounded bg-white/10 text-[11px] font-bold text-slate-200 tabular-nums shrink-0"
+              >
+                Hal. 1 / {report.pageCount}
+              </span>
+            )}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            {report.pageCount && report.pageCount > 1 && (
+              <div class="inline-flex items-center rounded-lg bg-white/10 border border-white/15 p-0.5">
+                <button
+                  type="button"
+                  id="pdf-prev-page"
+                  aria-label="Halaman sebelumnya"
+                  class="min-h-[36px] min-w-[36px] px-2.5 rounded-md hover:bg-white/15 text-xs font-bold text-white transition-colors"
+                >
+                  ←
+                </button>
+                <label for="pdf-page-input" class="sr-only">Nomor Halaman</label>
+                <input
+                  id="pdf-page-input"
+                  type="number"
+                  min="1"
+                  max={String(report.pageCount)}
+                  value="1"
+                  class="w-12 min-h-[36px] bg-transparent text-center text-xs font-black text-white tabular-nums focus:outline-none focus:bg-white/15 rounded"
+                />
+                <span class="text-[11px] font-semibold text-slate-300 pr-2 tabular-nums">
+                  / {report.pageCount}
+                </span>
+                <button
+                  type="button"
+                  id="pdf-next-page"
+                  aria-label="Halaman berikutnya"
+                  class="min-h-[36px] min-w-[36px] px-2.5 rounded-md hover:bg-white/15 text-xs font-bold text-white transition-colors"
+                >
+                  →
+                </button>
+              </div>
+            )}
+
+            <!-- Zoom Controls -->
+            <div class="inline-flex items-center rounded-lg bg-white/10 border border-white/15 p-0.5">
+              <button
+                type="button"
+                id="pdf-zoom-out"
+                aria-label="Perkecil tampilan"
+                class="min-h-[36px] min-w-[34px] px-2 rounded-md hover:bg-white/15 text-xs font-black text-white transition-colors"
+              >
+                -
+              </button>
+              <span
+                id="pdf-zoom-label"
+                class="px-2 text-[11px] font-bold text-slate-100 tabular-nums"
+              >
+                100%
+              </span>
+              <button
+                type="button"
+                id="pdf-zoom-in"
+                aria-label="Perbesar tampilan"
+                class="min-h-[36px] min-w-[34px] px-2 rounded-md hover:bg-white/15 text-xs font-black text-white transition-colors"
+              >
+                +
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="pdf-expand-toggle"
+              aria-pressed="false"
+              data-i18n="reports.expandView"
+              class="min-h-[38px] px-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition-colors"
+            >
+              Tampilan Lega
+            </button>
+
+            <button
+              type="button"
+              id="pdf-fullscreen-btn"
+              data-i18n="reports.fullscreen"
+              class="min-h-[38px] px-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition-colors"
+            >
+              Layar Penuh
+            </button>
+          </div>
+        </div>
+
+        <!-- Split Studio Body: Chapter Navigator (With Real SDG Logos) + Protected Canvas Page Viewport -->
+        <div class={`grid grid-cols-1 ${chapters.length > 0 ? "lg:grid-cols-12" : ""}`}>
+          {chapters.length > 0 && (
+            <aside
+              aria-label="Daftar Isi Interaktif Laporan"
+              class="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/90 flex flex-col"
+            >
+              <div class="px-4 py-3 border-b border-slate-200 bg-white flex items-center justify-between gap-2">
+                <span data-i18n="reports.quickToc" class="text-[11px] font-black uppercase tracking-wider text-[#00274D]">
+                  Daftar Isi Cepat
+                </span>
+                <span
+                  data-lang-id={`${chapters.length} Bab`}
+                  data-lang-en={`${chapters.length} Chapters`}
+                  class="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600 tabular-nums"
+                >
+                  {chapters.length} Bab
+                </span>
+              </div>
+
+              <div
+                id="report-pdf-chapters"
+                class="p-2.5 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-x-visible lg:overflow-y-auto lg:max-h-[760px]"
+              >
+                {chapters.map((ch, idx) => {
+                  const goal = ch.sdgNumber ? goalMap.get(ch.sdgNumber) : undefined;
+                  const chTitleEn = localizeChapterTitle(
+                    ch.title,
+                    ch.sdgNumber,
+                    goal?.name,
+                    "en"
+                  );
+                  return (
+                    <button
+                      type="button"
+                      data-pdf-chapter-page={String(ch.page)}
+                      aria-current={idx === 0 ? "true" : "false"}
+                      class={`pdf-chapter-btn min-h-[42px] px-3 py-2 rounded-lg text-left text-xs font-bold flex items-center justify-between gap-2.5 shrink-0 lg:shrink transition-all ${
+                        idx === 0
+                          ? "bg-[#00274D] text-white shadow-xs"
+                          : "bg-white lg:bg-transparent text-slate-700 border border-slate-200 lg:border-transparent hover:bg-white hover:border-slate-200 hover:text-[#00274D]"
+                      }`}
+                    >
+                      <span class="flex items-center gap-2 min-w-0">
+                        {ch.sdgNumber ? (
+                          <img
+                            src={`/sdg-icons/sdg-${ch.sdgNumber}.jpg`}
+                            alt=""
+                            aria-hidden="true"
+                            width="22"
+                            height="22"
+                            class="w-5 h-5 object-cover shrink-0 shadow-xs"
+                          />
+                        ) : (
+                          <span
+                            class="w-2.5 h-2.5 rounded-full shrink-0 bg-[#00A3E0]"
+                            aria-hidden="true"
+                          ></span>
+                        )}
+                        <span
+                          data-lang-id={ch.title}
+                          data-lang-en={chTitleEn}
+                          class="truncate"
+                        >
+                          {ch.title}
+                        </span>
+                      </span>
+                      <span
+                        data-lang-id={`Hal. ${ch.page}`}
+                        data-lang-en={`p. ${ch.page}`}
+                        class={`pdf-chapter-page-pill px-2 py-0.5 rounded text-[10px] font-extrabold tabular-nums shrink-0 ${
+                          idx === 0
+                            ? "bg-white/20 text-white"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        Hal. {ch.page}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+          )}
+
+          <!-- Protected Canvas Document Viewport (No Right-Click, No Save, No Browser PDF Download Bar) -->
+          <div class={chapters.length > 0 ? "lg:col-span-9 bg-slate-900 flex flex-col" : "bg-slate-900 flex flex-col"}>
+            <div
+              id="report-canvas-viewport"
+              class="relative w-full h-[640px] sm:h-[740px] lg:h-[780px] overflow-auto bg-[#0F172A] flex items-start justify-center p-4 sm:p-6 transition-[height] duration-200"
+            >
+              <div
+                id="report-canvas-loader"
+                class="absolute inset-0 z-20 flex items-center justify-center bg-[#0F172A]/80 backdrop-blur-xs text-white text-xs font-bold gap-2.5"
+              >
+                <span class="w-4 h-4 rounded-full border-2 border-[#38BDF8] border-t-transparent animate-spin" aria-hidden="true"></span>
+                <span data-lang-id="Memuat halaman laporan..." data-lang-en="Loading report page...">
+                  Memuat halaman laporan...
+                </span>
+              </div>
+
+              <div id="report-canvas-stage" class="relative shadow-2xl bg-white max-w-full">
+                <canvas
+                  id="report-page-canvas"
+                  class="protected-report-canvas block max-w-full h-auto pointer-events-none select-none"
+                  aria-label={`Halaman dokumen ${report.title}`}
+                ></canvas>
+                <!-- Transparent shield over canvas preventing context save & drag -->
+                <div
+                  id="report-canvas-shield"
+                  class="absolute inset-0 z-10 select-none"
+                  aria-hidden="true"
+                ></div>
+              </div>
+            </div>
+
+            <div class="px-4 sm:px-5 py-2.5 bg-slate-950 text-slate-300 border-t border-white/10 flex items-center justify-end text-[11px]">
+              <span
+                data-lang-id="Gunakan tombol ← / → untuk berpindah halaman"
+                data-lang-en="Use ← / → buttons to turn pages"
+                class="font-bold text-[#38BDF8]"
+              >
+                Gunakan tombol ← / → untuk berpindah halaman
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Authentic Interior Visuals Strip From This Year's Specific PDF -->
+    {editionPreviews.length > 0 && (
+      <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <span
+                data-lang-id={`CUPLIKAN ISI ASLI EDISI ${report.year}`}
+                data-lang-en={`INSIDE THE ${report.year} EDITION`}
+                class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#005580] block mb-1"
+              >
+                CUPLIKAN ISI ASLI EDISI {report.year}
+              </span>
+              <h2
+                data-lang-id={`Sorotan Visual dari Halaman PDF Laporan ${report.year}`}
+                data-lang-en={`Visual Highlights from the ${report.year} Report Pages`}
+                class="font-display text-xl sm:text-2xl font-black text-slate-900 tracking-tight"
+              >
+                Sorotan Visual dari Halaman PDF Laporan {report.year}
+              </h2>
+            </div>
+            <span
+              data-lang-id="Klik cuplikan untuk melompat ke halaman tersebut"
+              data-lang-en="Click any preview to jump directly to that page"
+              class="text-xs font-semibold text-slate-500"
+            >
+              Klik cuplikan untuk melompat ke halaman tersebut
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            {editionPreviews.map((pv) => (
+              <button
+                type="button"
+                data-jump-pdf-page={String(pv.page)}
+                class="group text-left rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 hover:border-[#00A3E0] hover:shadow-lg transition-all focus-visible:outline-2 focus-visible:outline-itpln-cyan"
+              >
+                <div class="aspect-[4/3] overflow-hidden bg-slate-100 border-b border-slate-200 relative">
+                  <img
+                    src={pv.src}
+                    alt={pv.labelId}
+                    width="640"
+                    height="480"
+                    loading="lazy"
+                    draggable="false"
+                    class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300 pointer-events-none select-none"
+                  />
+                  <span class="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-[#001730]/90 text-white text-[10px] font-black tabular-nums">
+                    Hal. {pv.page}
+                  </span>
+                </div>
+                <div class="p-3.5 bg-white">
+                  <span
+                    data-lang-id={pv.labelId}
+                    data-lang-en={pv.labelEn}
+                    class="text-xs font-extrabold text-slate-800 group-hover:text-[#005580] transition-colors block leading-snug"
+                  >
+                    {pv.labelId}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- 2-Column Editorial Summary & SDG Logos Coverage Matrix -->
+    <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <!-- Main Content Column -->
+        <div class="lg:col-span-8 space-y-10">
+          <!-- Executive Summary Callout -->
+          <div class="bg-white border border-slate-200 border-l-4 border-l-[#00A3E0] rounded-2xl p-6 sm:p-8 shadow-xs space-y-2.5">
+            <span data-i18n="reports.execSummary" class="text-xs font-extrabold uppercase tracking-[0.2em] text-[#005580] block">
+              Ringkasan Eksekutif
+            </span>
+            <p
+              id="report-detail-summary"
+              class="text-base sm:text-lg font-semibold text-slate-800 leading-relaxed"
+            >
+              {report.summary}
+            </p>
+          </div>
+
+          <!-- Related SDG Goals Coverage with REAL Official SDG Logos (Matched to Each Year's PDF) -->
+          <div class="space-y-4">
+            <div class="space-y-1.5">
+              <h2 data-i18n="reports.sdgCoverageTitle" class="font-display text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Cakupan Logo SDGs pada Laporan {report.year}
+              </h2>
+              <p
+                data-lang-id={`Diselaraskan langsung dengan daftar bab pada dokumen resmi ${report.title} (${report.sdgNumbers.length} tujuan SDGs).`}
+                data-lang-en={`Aligned directly with the chapter table of contents in the official ${report.title} (${report.sdgNumbers.length} SDG goals).`}
+                class="text-xs sm:text-sm text-slate-600"
+              >
+                Diselaraskan langsung dengan daftar bab pada dokumen resmi {report.title} ({report.sdgNumbers.length} tujuan SDGs).
+              </p>
+            </div>
+
+            <div
+              id="report-detail-sdgs"
+              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
+            >
+              {report.sdgNumbers.map((num) => {
+                const goal = goalMap.get(num);
+                const chPage = sdgChapterPageMap.get(num);
+                return (
+                  <div class="p-3 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all flex items-center justify-between gap-2.5">
+                    <a
+                      href={`/sdgs/${num}`}
+                      class="flex items-center gap-3 min-w-0 flex-1"
+                    >
+                      <img
+                        src={`/sdg-icons/sdg-${num}.jpg`}
+                        alt={`Logo Resmi SDG ${num}: ${goal?.nameId || ""}`}
+                        width="56"
+                        height="56"
+                        loading="lazy"
+                        class="w-14 h-14 object-cover shrink-0 shadow-sm"
+                      />
+                      <div class="min-w-0">
+                        <span class="block text-[10px] font-extrabold uppercase tracking-wider text-[#005580]">
+                          SDG {String(num).padStart(2, "0")}
+                        </span>
+                        <span
+                          data-lang-id={goal?.nameId || `Tujuan ${num}`}
+                          data-lang-en={goal?.name || `Goal ${num}`}
+                          class="block text-xs font-black text-slate-900 leading-snug line-clamp-2"
+                        >
+                          {goal?.nameId || `Tujuan ${num}`}
+                        </span>
+                      </div>
+                    </a>
+                    {chPage && hasProtectedReader && (
+                      <button
+                        type="button"
+                        data-jump-pdf-page={String(chPage)}
+                        data-lang-id={`Hal. ${chPage}`}
+                        data-lang-en={`p. ${chPage}`}
+                        class="min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#00274D] text-[#00274D] hover:text-white text-[10px] font-extrabold tabular-nums shrink-0 transition-colors"
+                        title={`Buka bab SDG ${num} di halaman ${chPage}`}
+                      >
+                        Hal. {chPage}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <!-- Key Highlights -->
+          <div
+            id="report-detail-highlights-section"
+            hidden={report.highlights.length === 0}
+            class="space-y-4"
+          >
+            <h2 data-i18n="reports.highlightsTitle" class="font-display text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Sorotan Capaian Utama
+            </h2>
+            <div id="report-detail-highlights" class="space-y-3">
+              {report.highlights.map((hl, idx) => (
+                <div class="p-4 sm:p-5 rounded-xl bg-white border border-slate-200 flex items-start gap-4 shadow-xs">
+                  <span class="w-8 h-8 rounded-lg bg-[#00274D] text-[#38BDF8] text-xs font-black tabular-nums flex items-center justify-center shrink-0">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <p class="text-sm font-semibold text-slate-800 leading-relaxed">
+                    {hl}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <!-- Full Narrative Body -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-5">
+            <h2 data-i18n="reports.structureTitle" class="font-display text-xl sm:text-2xl font-black text-slate-900 tracking-tight pb-3 border-b border-slate-200">
+              Uraian Lengkap &amp; Struktur Laporan
+            </h2>
+            <div id="report-detail-content" class="space-y-4">
+              {blocks.map((block) =>
+                block.type === "heading" ? (
+                  <h3 class="font-display text-base sm:text-lg font-extrabold text-[#00274D] tracking-tight pt-2">
+                    {block.text}
+                  </h3>
+                ) : block.type === "quote" ? (
+                  <blockquote class="pl-4 py-2 border-l-4 border-[#00274D] text-sm sm:text-base font-medium text-slate-800 italic leading-relaxed bg-slate-50 pr-4 rounded-r-xl">
+                    {block.text}
+                  </blockquote>
+                ) : block.type === "list" ? (
+                  <ul class="list-disc pl-6 space-y-2 text-sm sm:text-base text-slate-700 leading-relaxed">
+                    {block.items.map((li) => (
+                      <li>{li}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p class="text-sm sm:text-base text-slate-700 leading-relaxed whitespace-pre-line">
+                    {"text" in block ? block.text : ""}
+                  </p>
+                )
+              )}
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Right Side Rail -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-6" aria-label="Navigasi Edisi Laporan">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <h2 data-i18n="reports.editionsTitle" class="text-xs font-black uppercase tracking-wider text-slate-900 pb-2 border-b border-slate-200">
+              Edisi Laporan Tahunan
+            </h2>
+            <div id="report-detail-editions" class="space-y-2">
+              {sortedEditions.map((item) => {
+                const isCurrent = item.slug === report.slug;
+                return (
+                  <a
+                    href={`/reports/${item.slug}`}
+                    class={`min-h-[44px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-xs font-bold transition-colors ${
+                      isCurrent
+                        ? "bg-[#00274D] text-white border-[#00274D]"
+                        : "bg-slate-50/70 text-slate-800 border-slate-200 hover:bg-sky-50/80 hover:border-sky-200 hover:text-[#00274D]"
+                    }`}
+                  >
+                    <span class="truncate">{item.title}</span>
+                    <span
+                      class={`px-2 py-0.5 rounded text-[11px] font-black tabular-nums shrink-0 ${
+                        isCurrent ? "bg-white/20 text-white" : "bg-white text-[#005580]"
+                      }`}
+                    >
+                      {item.year}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+
+          <div class="bg-[#041A36] text-white rounded-2xl p-5 space-y-3">
+            <span data-i18n="reports.exploreMore" class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#7DD3FC] block">
+              Eksplorasi Lainnya
+            </span>
+            <p data-i18n="reports.exploreMoreDesc" class="text-xs text-slate-200 leading-relaxed">
+              Pantau berita terbaru kegiatan 17 SDGs serta capaian pemeringkatan global ITPLN.
+            </p>
+            <div class="flex flex-col gap-2 pt-1">
+              <a
+                href="/news"
+                class="min-h-[40px] inline-flex items-center justify-between px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors"
+              >
+                <span data-i18n="reports.newsBtn">Portal Berita SDGs</span>
+                <span aria-hidden="true">→</span>
+              </a>
+              <a
+                href="/#rankings"
+                class="min-h-[40px] inline-flex items-center justify-between px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors"
+              >
+                <span>THE Impact Rankings</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <Footer siteSettings={state.siteSettings} />
+
+  <script id="cms-initial-meta" type="application/json" set:html={pageMeta}></script>
+</Layout>
+
+<script>
+  import {
+    initReportDetailLiveSync,
+    initReportPdfStudio,
+  } from "../../scripts/reportsPortal";
+  import { initPublicLiveSync } from "../../scripts/publicLiveSync";
+
+  function bootReportDetail() {
+    initReportPdfStudio();
+    initReportDetailLiveSync();
+    initPublicLiveSync();
+  }
+
+  document.addEventListener("astro:page-load", bootReportDetail);
+</script>

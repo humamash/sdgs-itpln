@@ -1,0 +1,242 @@
+---
+import type { PartnerRecord } from "../server/db/types";
+
+interface Props {
+  partners: PartnerRecord[];
+}
+
+const { partners } = Astro.props;
+const marqueeItems = [...partners, ...partners];
+
+const categoryEnMap: Record<string, string> = {
+  "Holding BUMN": "State Energy Holding",
+  "Pemerintah RI": "Indonesian Government",
+  "Lembaga Riset": "National Research Agency",
+  "Co-Firing Biomassa": "Biomass Co-Firing",
+  "Green Hydrogen": "Green Hydrogen",
+  "Universitas Global": "Global University",
+  "Smart Grid IoT": "Smart Grid IoT",
+  "Think-Tank Energi": "Energy Think Tank",
+  "Yayasan Pendidikan": "Education Foundation",
+  "Aliansi Perguruan Tinggi BUMN": "SOE University Alliance",
+  "Rekayasa Ketenagalistrikan": "Power Engineering",
+  "Pendanaan Pembangunan": "Development Bank",
+  "Teknologi Energi Global": "Global Energy Tech",
+  "Universitas Mitra": "Partner University",
+  "Pemerintah Daerah": "Regional Government",
+  "Kemitraan Internasional": "International Partnership",
+};
+---
+
+<section
+  id="mitra"
+  class="py-16 lg:py-24 bg-[#F8FAFC] border-b border-slate-200 overflow-hidden scroll-mt-24"
+  aria-labelledby="partners-heading"
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-3xl mb-10 sm:mb-12 space-y-2.5">
+      <span data-i18n="partners.tag" class="text-xs font-extrabold uppercase tracking-[0.2em] text-[#005580] block">
+        EKOSISTEM KOLABORASI
+      </span>
+
+      <h2
+        id="partners-heading"
+        class="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.12]"
+      >
+        <span data-lang-id="Mitra Strategis. " data-lang-en="Strategic Partners. ">
+          Mitra Strategis.{" "}
+        </span>
+        <span
+          data-lang-id="Bersama wujudkan transisi energi."
+          data-lang-en="Together for clean energy transition."
+          class="sdg-text-gradient"
+        >
+          Bersama wujudkan transisi energi.
+        </span>
+      </h2>
+
+      <p data-i18n="partners.desc" class="text-sm sm:text-base text-slate-600 pt-1 leading-relaxed">
+        Sinergi Quadruple Helix antara Institut Teknologi PLN bersama holding BUMN PLN Group,
+        kementerian teknis, universitas global terkemuka, dan lembaga riset energi.
+      </p>
+    </div>
+
+    <!-- Enlarged Real Partner Logo Showcase Marquee -->
+    <div
+      id="ticker-wrapper"
+      class="relative overflow-hidden bg-white border border-slate-200 rounded-3xl shadow-sm py-8 sm:py-10 select-none group"
+      role="region"
+      aria-label="Deretan Logo Mitra Strategis ITPLN"
+    >
+      <div
+        class="pointer-events-none absolute left-0 top-0 bottom-0 w-16 sm:w-28 bg-gradient-to-r from-white via-white/90 to-transparent z-10 rounded-l-3xl"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="pointer-events-none absolute right-0 top-0 bottom-0 w-16 sm:w-28 bg-gradient-to-l from-white via-white/90 to-transparent z-10 rounded-r-3xl"
+        aria-hidden="true"
+      ></div>
+
+      <div
+        id="marquee-track"
+        class="flex items-stretch gap-5 sm:gap-6 w-max marquee-track will-change-transform"
+      >
+        {marqueeItems.map((partner) => (
+          <a
+            href={partner.websiteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="partner-card flex flex-col justify-between bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg transition-all duration-200 shrink-0 w-[230px] sm:w-[260px] focus-visible:outline-2 focus-visible:outline-itpln-cyan"
+            aria-label={`Kunjungi situs resmi ${partner.name}`}
+          >
+            <div class="h-1.5 w-full" style={`background-color: ${partner.accentColor};`} aria-hidden="true"></div>
+
+            <div class="px-6 pt-6 pb-4 flex items-center justify-center h-[124px] sm:h-[138px] bg-white">
+              {partner.logo ? (
+                <img
+                  src={partner.logo}
+                  alt={`Logo ${partner.name}`}
+                  width="200"
+                  height="96"
+                  loading="lazy"
+                  class="max-h-[88px] sm:max-h-[98px] max-w-[190px] w-auto h-auto object-contain transition-transform duration-200 hover:scale-105"
+                />
+              ) : (
+                <div
+                  style={`border-color: ${partner.accentColor}; color: ${partner.accentColor};`}
+                  class="w-20 h-20 rounded-2xl bg-slate-50 border-2 flex items-center justify-center font-display font-black text-xl tracking-tight shadow-xs"
+                >
+                  {partner.shortName.slice(0, 5)}
+                </div>
+              )}
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50/90 border-t border-slate-100 text-center">
+              <span
+                data-lang-id={partner.category}
+                data-lang-en={categoryEnMap[partner.category] || partner.category}
+                class="text-[10px] font-extrabold uppercase tracking-wider text-[#005580] block leading-tight"
+              >
+                {partner.category}
+              </span>
+              <h3 class="font-display text-xs sm:text-sm font-black text-slate-900 truncate leading-snug mt-1">
+                {partner.name}
+              </h3>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p data-i18n="partners.hint" class="text-xs text-slate-600">
+        Arahkan kursor atau fokus keyboard pada kartu mitra untuk menjeda dan membuka tautan resmi.
+      </p>
+      <button
+        type="button"
+        id="ticker-pause-btn"
+        aria-pressed="false"
+        data-i18n="partners.pause"
+        class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-colors shadow-xs"
+      >
+        Jeda Marquee Mitra
+      </button>
+    </div>
+  </div>
+</section>
+
+<style>
+  @keyframes marquee-scroll-loop {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .marquee-track {
+    animation: marquee-scroll-loop 54s linear infinite;
+    will-change: transform;
+  }
+
+  #ticker-wrapper:hover .marquee-track,
+  #ticker-wrapper:focus-within .marquee-track,
+  #ticker-wrapper:active .marquee-track,
+  .marquee-track.is-paused {
+    animation-play-state: paused !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track {
+      animation: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { getCurrentLang } from "../utils/i18n";
+
+  let tickerAbort: AbortController | null = null;
+
+  function setupTickerControls() {
+    const tickerWrapper = document.getElementById("ticker-wrapper");
+    const marqueeTrack = document.getElementById("marquee-track");
+    const pauseBtn = document.getElementById("ticker-pause-btn");
+
+    if (!tickerWrapper || !marqueeTrack) return;
+
+    tickerAbort?.abort();
+    tickerAbort = new AbortController();
+    const { signal } = tickerAbort;
+
+    let lockedPaused = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const syncPauseLabel = () => {
+      if (!pauseBtn) return;
+      const isEn = getCurrentLang() === "en";
+      pauseBtn.setAttribute("aria-pressed", String(lockedPaused));
+      pauseBtn.textContent = lockedPaused
+        ? isEn
+          ? "Resume Partner Marquee"
+          : "Putar Marquee Mitra"
+        : isEn
+          ? "Pause Partner Marquee"
+          : "Jeda Marquee Mitra";
+    };
+
+    if (lockedPaused) {
+      marqueeTrack.classList.add("is-paused");
+    }
+    syncPauseLabel();
+
+    const pauseMarquee = () => marqueeTrack.classList.add("is-paused");
+    const resumeMarquee = () => {
+      if (!lockedPaused) marqueeTrack.classList.remove("is-paused");
+    };
+
+    tickerWrapper.addEventListener("touchstart", pauseMarquee, { passive: true, signal });
+    tickerWrapper.addEventListener("touchend", resumeMarquee, { passive: true, signal });
+    tickerWrapper.addEventListener("touchcancel", resumeMarquee, { passive: true, signal });
+    tickerWrapper.addEventListener("mouseenter", pauseMarquee, { signal });
+    tickerWrapper.addEventListener("mouseleave", resumeMarquee, { signal });
+
+    pauseBtn?.addEventListener(
+      "click",
+      () => {
+        lockedPaused = !lockedPaused;
+        syncPauseLabel();
+        if (lockedPaused) {
+          pauseMarquee();
+        } else {
+          resumeMarquee();
+        }
+      },
+      { signal }
+    );
+
+    window.addEventListener("itpln:langchange", syncPauseLabel, { signal });
+  }
+
+  document.addEventListener("astro:page-load", setupTickerControls);
+</script>

@@ -1,0 +1,122 @@
+---
+import type { StatCounterRecord } from "../server/db/types";
+
+interface Props {
+  stats: StatCounterRecord[];
+}
+
+const { stats } = Astro.props;
+---
+
+<section
+  id="stats-counter"
+  class="w-full bg-[#001D3D] text-white border-y border-[#002E5D] py-14 lg:py-16"
+  aria-labelledby="stats-counter-heading"
+>
+  <h2 id="stats-counter-heading" class="sr-only">Metrik Capaian Kinerja SDGs</h2>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div
+      id="stats-grid"
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/15 border border-white/15 rounded-2xl bg-[#00254D]/60"
+    >
+      {stats.map((stat, idx) => (
+        <div
+          data-stat-id={stat.id}
+          class="stat-card flex flex-col justify-between p-6 sm:p-8"
+        >
+          <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#38BDF8] mb-3 block">
+            {String(idx + 1).padStart(2, "0")}
+          </span>
+
+          <div>
+            <div class="text-4xl sm:text-5xl font-black text-white tracking-tight leading-none tabular-nums">
+              <span
+                class="stat-number"
+                data-target={stat.target}
+                data-suffix={stat.suffix}
+              >
+                {stat.target.toLocaleString("en-US")}{stat.suffix}
+              </span>
+            </div>
+
+            <h3
+              data-lang-id={stat.title}
+              data-lang-en={stat.titleEn}
+              class="text-sm sm:text-base font-extrabold text-white mt-4 leading-snug"
+            >
+              {stat.title}
+            </h3>
+
+            <p
+              data-lang-id={stat.subtitle}
+              data-lang-en={stat.subtitleEn}
+              class="text-xs font-medium text-slate-300 mt-1 leading-normal"
+            >
+              {stat.subtitle}
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap } from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+  gsap.registerPlugin(ScrollTrigger);
+
+  function initStatsMotion() {
+    const section = document.getElementById("stats-counter");
+    if (!section) return;
+
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function animateStatNumbers(fromZero = false) {
+      const statNumbers = section!.querySelectorAll<HTMLElement>(".stat-number");
+      statNumbers.forEach((el) => {
+        const target = parseFloat(el.getAttribute("data-target") || "0");
+        const suffix = el.getAttribute("data-suffix") || "";
+        if (prefersReduced) {
+          el.textContent = `${Math.round(target).toLocaleString("en-US")}${suffix}`;
+          return;
+        }
+        const currentNumeric = parseFloat((el.textContent || "0").replace(/[^0-9.-]/g, "")) || 0;
+        const obj = { value: fromZero ? 0 : currentNumeric };
+        gsap.to(obj, {
+          value: target,
+          duration: 1.0,
+          ease: "power2.out",
+          onUpdate: () => {
+            el.textContent = `${Math.round(obj.value).toLocaleString("en-US")}${suffix}`;
+          },
+        });
+      });
+    }
+
+    function playStats() {
+      if (prefersReduced) return;
+      const statCards = section!.querySelectorAll<HTMLElement>(".stat-card");
+      gsap.fromTo(
+        statCards,
+        { y: 12 },
+        { y: 0, duration: 0.45, stagger: 0.06, ease: "power2.out" }
+      );
+      animateStatNumbers(true);
+    }
+
+    (window as any).__itplnAnimateStats = () => animateStatNumbers(false);
+
+    if (!prefersReduced) {
+      ScrollTrigger.create({
+        trigger: section,
+        start: "top 85%",
+        once: true,
+        onEnter: playStats,
+      });
+    }
+  }
+
+  document.addEventListener("astro:page-load", initStatsMotion);
+</script>

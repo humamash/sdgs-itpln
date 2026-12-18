@@ -1,0 +1,29 @@
+# Dependencies & build output
+node_modules/
+dist/
+.astro/
+.next/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Runtime CMS state & secrets (keep data/private-reports/ tracked)
+data/sdgs-cms.json
+data/sdgs-cms.json.*.tmp
+data/itpln-news-sync-state.json
+data/itpln-news-sync-state.json.*.tmp
+data/uploads/
+
+# Logs & temporary files
+*.log
+*.tmp
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor & OS files
+.DS_Store
+Thumbs.db

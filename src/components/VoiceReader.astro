@@ -1,0 +1,754 @@
+---
+---
+
+<aside
+  id="voice-reader-root"
+  class="fixed bottom-6 left-6 z-40 print:hidden"
+  aria-label="Alat Bantu Baca Suara"
+>
+  <!-- Floating Panel (opens upward from bottom-left dock button) -->
+  <div
+    id="voice-reader-panel"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="voice-panel-title"
+    hidden
+    class="mb-3 w-[min(calc(100vw-3rem),360px)] rounded-2xl border border-slate-300 bg-white text-slate-900 shadow-2xl overflow-hidden"
+  >
+    <!-- Navy Institutional Header -->
+    <div class="bg-[#00274D] text-white px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-8 h-8 rounded-lg bg-[#0369A1] border border-[#38BDF8]/60 flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M18.36 5.64a9 9 0 010 12.72" />
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <h2
+            id="voice-panel-title"
+            data-lang-id="Pembaca Suara"
+            data-lang-en="Voice Reader"
+            class="text-sm font-black tracking-tight leading-tight truncate"
+          >
+            Pembaca Suara
+          </h2>
+          <p id="voice-status-text" class="text-[11px] font-semibold text-sky-200 leading-tight mt-0.5">
+            Siap membacakan halaman
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        id="voice-close-btn"
+        aria-label="Tutup pembaca suara"
+        class="cursor-pointer min-w-[36px] min-h-[36px] rounded-lg text-slate-200 hover:text-white hover:bg-white/15 flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-white"
+      >
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Playback Actions Bar -->
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
+      <button
+        type="button"
+        id="voice-play-btn"
+        class="cursor-pointer flex-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0369A1] hover:bg-[#0284C7] active:bg-[#075985] text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-[#00274D] focus-visible:outline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <svg id="voice-play-icon" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 5.14v14l11-7-11-7z" />
+        </svg>
+        <svg id="voice-pause-icon" class="w-4 h-4 shrink-0 hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+        </svg>
+        <span id="voice-play-label">Putar</span>
+      </button>
+
+      <button
+        type="button"
+        id="voice-stop-btn"
+        disabled
+        class="cursor-pointer min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#0369A1] disabled:opacity-45 disabled:cursor-not-allowed"
+      >
+        <svg class="w-3.5 h-3.5 text-[#0369A1]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+        </svg>
+        <span data-lang-id="Hentikan" data-lang-en="Stop">Hentikan</span>
+      </button>
+    </div>
+
+    <!-- Voice Controls (Select, Rate, Pitch) -->
+    <div class="px-4 py-3.5 space-y-3 border-b border-slate-200 bg-white">
+      <div class="grid grid-cols-[64px_1fr] items-center gap-2.5">
+        <label
+          for="voice-select"
+          data-lang-id="Suara"
+          data-lang-en="Voice"
+          class="text-xs font-bold text-slate-700"
+        >
+          Suara
+        </label>
+        <select
+          id="voice-select"
+          class="cursor-pointer w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 focus:border-[#0369A1] focus:outline-none focus-visible:outline-2 focus-visible:outline-[#0369A1]"
+        >
+          <option value="">Default Browser</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-[64px_1fr_36px] items-center gap-2.5">
+        <label
+          for="voice-rate"
+          data-lang-id="Laju"
+          data-lang-en="Rate"
+          class="text-xs font-bold text-slate-700"
+        >
+          Laju
+        </label>
+        <input
+          id="voice-rate"
+          type="range"
+          min="0.6"
+          max="1.8"
+          step="0.1"
+          value="1.0"
+          class="cursor-pointer w-full accent-[#0369A1] focus-visible:outline-2 focus-visible:outline-[#0369A1]"
+        />
+        <span id="voice-rate-val" class="text-xs font-bold text-slate-700 text-right tabular-nums">
+          1.0
+        </span>
+      </div>
+
+      <div class="grid grid-cols-[64px_1fr_36px] items-center gap-2.5">
+        <label
+          for="voice-pitch"
+          data-lang-id="Nada"
+          data-lang-en="Pitch"
+          class="text-xs font-bold text-slate-700"
+        >
+          Nada
+        </label>
+        <input
+          id="voice-pitch"
+          type="range"
+          min="0.6"
+          max="1.6"
+          step="0.1"
+          value="1.0"
+          class="cursor-pointer w-full accent-[#0369A1] focus-visible:outline-2 focus-visible:outline-[#0369A1]"
+        />
+        <span id="voice-pitch-val" class="text-xs font-bold text-slate-700 text-right tabular-nums">
+          1.0
+        </span>
+      </div>
+    </div>
+
+    <!-- Interactive Page Outline -->
+    <div class="px-4 py-3 bg-white space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <h3
+          data-lang-id="Outline halaman"
+          data-lang-en="Page outline"
+          class="text-xs font-black uppercase tracking-wider text-slate-900"
+        >
+          Outline halaman
+        </h3>
+        <button
+          type="button"
+          id="voice-refresh-btn"
+          class="cursor-pointer min-h-[30px] px-2.5 py-1 rounded-md text-[11px] font-bold text-[#0369A1] hover:bg-sky-50 hover:text-[#00274D] inline-flex items-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-[#0369A1]"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span data-lang-id="Muat Ulang" data-lang-en="Refresh">Muat Ulang</span>
+        </button>
+      </div>
+
+      <div
+        id="voice-outline-list"
+        class="max-h-44 overflow-y-auto pr-1 space-y-1 text-xs border border-slate-200 rounded-xl p-2 bg-slate-50/60"
+      ></div>
+    </div>
+
+    <!-- Helpful Browser Note / Error State -->
+    <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200">
+      <p
+        id="voice-help-note"
+        data-lang-id="Tips: Klik Putar atau pilih bagian outline untuk mulai mendengar. Pilih suara id-ID bila tersedia."
+        data-lang-en="Tip: Press Play or click any outline heading to start listening. Choose an en/id voice if available."
+        class="text-[11px] text-slate-600 leading-relaxed"
+      >
+        Tips: Klik Putar atau pilih bagian outline untuk mulai mendengar. Pilih suara id-ID bila tersedia.
+      </p>
+    </div>
+  </div>
+
+  <!-- Distinct ITPLN Blue Trigger Button (Squircle Dock Bar) -->
+  <button
+    type="button"
+    id="voice-toggle-btn"
+    aria-expanded="false"
+    aria-controls="voice-reader-panel"
+    aria-label="Buka Pembaca Suara"
+    class="cursor-pointer group min-h-[46px] px-3.5 py-2 rounded-2xl bg-[#0369A1] hover:bg-[#0284C7] active:bg-[#075985] text-white border border-[#38BDF8]/70 shadow-lg hover:shadow-xl inline-flex items-center gap-2.5 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-[#38BDF8] focus-visible:outline-offset-2"
+  >
+    <span class="w-8 h-8 rounded-xl bg-white text-[#0369A1] flex items-center justify-center shrink-0 shadow-xs transition-transform duration-200 group-hover:scale-105" aria-hidden="true">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M18.36 5.64a9 9 0 010 12.72" />
+      </svg>
+    </span>
+    <span class="flex flex-col items-start text-left leading-none pr-0.5">
+      <span
+        data-lang-id="Suara"
+        data-lang-en="Voice"
+        class="text-xs font-extrabold tracking-tight text-white"
+      >
+        Suara
+      </span>
+      <span
+        id="voice-trigger-state"
+        class="text-[10px] font-semibold text-sky-100 mt-0.5"
+      >
+        Siap
+      </span>
+    </span>
+  </button>
+</aside>
+
+<script>
+  import { getCurrentLang } from "../utils/i18n";
+
+  const PREFS_KEY = "itpln_voice_reader_prefs";
+
+  interface VoicePrefs {
+    voiceURI: string;
+    rate: number;
+    pitch: number;
+  }
+
+  interface OutlineNode {
+    level: number;
+    text: string;
+    element: HTMLElement;
+    startChunkIndex: number;
+  }
+
+  interface SpeechChunk {
+    text: string;
+    headingIndex: number;
+  }
+
+  let voiceAbort: AbortController | null = null;
+  let activeGeneration = 0;
+  let playState: "idle" | "playing" | "paused" = "idle";
+  let chunks: SpeechChunk[] = [];
+  let outlineItems: OutlineNode[] = [];
+  let currentChunkIdx = 0;
+
+  function loadPrefs(): VoicePrefs {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) {
+        const p = JSON.parse(raw) as Partial<VoicePrefs>;
+        return {
+          voiceURI: typeof p.voiceURI === "string" ? p.voiceURI : "",
+          rate: typeof p.rate === "number" && p.rate >= 0.6 && p.rate <= 1.8 ? p.rate : 1.0,
+          pitch: typeof p.pitch === "number" && p.pitch >= 0.6 && p.pitch <= 1.6 ? p.pitch : 1.0,
+        };
+      }
+    } catch {
+      // Ignore storage failures
+    }
+    return { voiceURI: "", rate: 1.0, pitch: 1.0 };
+  }
+
+  function savePrefs(prefs: VoicePrefs): void {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      // Ignore storage failures
+    }
+  }
+
+  function isElementVisible(el: Element): boolean {
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.hidden || el.closest("[hidden]")) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    return true;
+  }
+
+  function splitIntoSpeechChunks(text: string): string[] {
+    const clean = text.replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    if (clean.length <= 210) return [clean];
+
+    const sentences = clean.split(/(?<=[.!?])\s+/);
+    const out: string[] = [];
+    let current = "";
+
+    for (const s of sentences) {
+      if (!s) continue;
+      if ((current + " " + s).trim().length <= 210) {
+        current = (current + " " + s).trim();
+      } else {
+        if (current) out.push(current);
+        if (s.length <= 210) {
+          current = s;
+        } else {
+          // Split long clause cleanly by words
+          const words = s.split(" ");
+          let sub = "";
+          for (const w of words) {
+            if ((sub + " " + w).trim().length <= 200) {
+              sub = (sub + " " + w).trim();
+            } else {
+              if (sub) out.push(sub);
+              sub = w;
+            }
+          }
+          current = sub;
+        }
+      }
+    }
+    if (current) out.push(current);
+    return out;
+  }
+
+  function cancelSpeechOnly(): void {
+    activeGeneration++;
+    if ("speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore cancellation errors
+      }
+    }
+  }
+
+  function setupVoiceReader(): void {
+    voiceAbort?.abort();
+    voiceAbort = new AbortController();
+    const { signal } = voiceAbort;
+
+    const toggleBtn = document.getElementById("voice-toggle-btn") as HTMLButtonElement | null;
+    const panel = document.getElementById("voice-reader-panel") as HTMLDivElement | null;
+    const closeBtn = document.getElementById("voice-close-btn") as HTMLButtonElement | null;
+    const playBtn = document.getElementById("voice-play-btn") as HTMLButtonElement | null;
+    const stopBtn = document.getElementById("voice-stop-btn") as HTMLButtonElement | null;
+    const playIcon = document.getElementById("voice-play-icon");
+    const pauseIcon = document.getElementById("voice-pause-icon");
+    const playLabel = document.getElementById("voice-play-label");
+    const statusText = document.getElementById("voice-status-text");
+    const triggerState = document.getElementById("voice-trigger-state");
+    const voiceSelect = document.getElementById("voice-select") as HTMLSelectElement | null;
+    const rateInput = document.getElementById("voice-rate") as HTMLInputElement | null;
+    const rateVal = document.getElementById("voice-rate-val");
+    const pitchInput = document.getElementById("voice-pitch") as HTMLInputElement | null;
+    const pitchVal = document.getElementById("voice-pitch-val");
+    const outlineList = document.getElementById("voice-outline-list");
+    const refreshBtn = document.getElementById("voice-refresh-btn");
+    const helpNote = document.getElementById("voice-help-note");
+
+    if (!toggleBtn || !panel || !playBtn || !stopBtn || !voiceSelect || !rateInput || !pitchInput || !outlineList) {
+      return;
+    }
+
+    const supported =
+      typeof window !== "undefined" &&
+      "speechSynthesis" in window &&
+      typeof SpeechSynthesisUtterance !== "undefined";
+
+    const prefs = loadPrefs();
+    rateInput.value = prefs.rate.toFixed(1);
+    if (rateVal) rateVal.textContent = prefs.rate.toFixed(1);
+    pitchInput.value = prefs.pitch.toFixed(1);
+    if (pitchVal) pitchVal.textContent = prefs.pitch.toFixed(1);
+
+    const updatePlaybackUi = () => {
+      const lang = getCurrentLang();
+      const isEn = lang === "en";
+
+      if (playState === "playing") {
+        playIcon?.classList.add("hidden");
+        pauseIcon?.classList.remove("hidden");
+        if (playLabel) playLabel.textContent = isEn ? "Pause" : "Jeda";
+        stopBtn.disabled = false;
+        if (statusText) statusText.textContent = isEn ? "Reading page aloud..." : "Sedang membacakan...";
+        if (triggerState) triggerState.textContent = isEn ? "Active" : "Membaca";
+      } else if (playState === "paused") {
+        playIcon?.classList.remove("hidden");
+        pauseIcon?.classList.add("hidden");
+        if (playLabel) playLabel.textContent = isEn ? "Resume" : "Lanjutkan";
+        stopBtn.disabled = false;
+        if (statusText) statusText.textContent = isEn ? "Paused" : "Dijeda";
+        if (triggerState) triggerState.textContent = isEn ? "Paused" : "Jeda";
+      } else {
+        playIcon?.classList.remove("hidden");
+        pauseIcon?.classList.add("hidden");
+        if (playLabel) playLabel.textContent = isEn ? "Play" : "Putar";
+        stopBtn.disabled = true;
+        if (statusText) statusText.textContent = supported
+          ? (isEn ? "Ready to read page" : "Siap membacakan halaman")
+          : (isEn ? "Audio not supported" : "Audio tidak didukung");
+        if (triggerState) triggerState.textContent = isEn ? "Ready" : "Siap";
+      }
+
+      if (!supported) {
+        playBtn.disabled = true;
+        if (helpNote) {
+          helpNote.textContent = isEn
+            ? "This browser does not support Web Speech synthesis."
+            : "Browser ini belum mendukung fitur Web Speech API untuk pembaca suara.";
+        }
+      }
+
+      const activeHeadingIdx =
+        playState === "idle" ? -1 : (chunks[currentChunkIdx]?.headingIndex ?? -1);
+      const btns = outlineList.querySelectorAll<HTMLButtonElement>("button[data-outline-idx]");
+      btns.forEach((btn) => {
+        const idx = Number(btn.dataset.outlineIdx);
+        const isActive = idx === activeHeadingIdx;
+        btn.classList.toggle("bg-sky-100", isActive);
+        btn.classList.toggle("text-[#00274D]", isActive);
+        btn.classList.toggle("font-extrabold", isActive);
+      });
+    };
+
+    const populateVoices = () => {
+      if (!supported) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const currentLangPrefix = getCurrentLang() === "en" ? "en" : "id";
+
+      const sorted = [...voices].sort((a, b) => {
+        const aPref = a.lang.toLowerCase().startsWith(currentLangPrefix) ? 0 : 1;
+        const bPref = b.lang.toLowerCase().startsWith(currentLangPrefix) ? 0 : 1;
+        if (aPref !== bPref) return aPref - bPref;
+        const aGoogle = a.name.toLowerCase().includes("google") ? 0 : 1;
+        const bGoogle = b.name.toLowerCase().includes("google") ? 0 : 1;
+        if (aGoogle !== bGoogle) return aGoogle - bGoogle;
+        return a.name.localeCompare(b.name);
+      });
+
+      voiceSelect.replaceChildren();
+      if (sorted.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = getCurrentLang() === "en" ? "Browser Default Voice" : "Suara Default Browser";
+        voiceSelect.appendChild(opt);
+        return;
+      }
+
+      let matchedSaved = false;
+      sorted.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        if (prefs.voiceURI && v.voiceURI === prefs.voiceURI) {
+          opt.selected = true;
+          matchedSaved = true;
+        }
+        voiceSelect.appendChild(opt);
+      });
+
+      if (!matchedSaved && sorted[0]) {
+        voiceSelect.value = sorted[0].voiceURI;
+      }
+    };
+
+    const buildPageOutlineAndChunks = () => {
+      const main = document.querySelector("main") || document.body;
+      outlineItems = [];
+      chunks = [];
+
+      const seenTexts = new Set<string>();
+      const nodes = main.querySelectorAll("h1, h2, h3, h4, p, li, blockquote, figcaption");
+      let activeHeadingIdx = -1;
+
+      nodes.forEach((node) => {
+        if (!isElementVisible(node)) return;
+        if (node.closest('[aria-hidden="true"], nav[aria-label="Breadcrumb"], [role="tablist"], #voice-reader-root')) {
+          return;
+        }
+        const tag = node.tagName.toLowerCase();
+        const rawText = (node.textContent || "").replace(/\s+/g, " ").trim();
+        if (!rawText || rawText.length < 2) return;
+
+        if (tag === "h1" || tag === "h2" || tag === "h3") {
+          const level = Number(tag.slice(1));
+          activeHeadingIdx = outlineItems.length;
+          outlineItems.push({
+            level,
+            text: rawText,
+            element: node as HTMLElement,
+            startChunkIndex: chunks.length,
+          });
+        }
+
+        // Avoid reading nested container duplicates (e.g., p inside li)
+        if (seenTexts.has(rawText) && rawText.length > 40) return;
+        if (node.parentElement && node.parentElement.closest("li, blockquote") && tag === "p") return;
+        seenTexts.add(rawText);
+
+        for (const piece of splitIntoSpeechChunks(rawText)) {
+          chunks.push({ text: piece, headingIndex: activeHeadingIdx });
+        }
+      });
+
+      outlineList.replaceChildren();
+      if (outlineItems.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "px-2 py-3 text-center text-slate-600";
+        empty.textContent =
+          getCurrentLang() === "en"
+            ? "No headings found on this page."
+            : "Belum ada outline heading pada halaman ini.";
+        outlineList.appendChild(empty);
+        return;
+      }
+
+      outlineItems.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.outlineIdx = String(idx);
+        const indentCls =
+          item.level === 1
+            ? "font-extrabold text-slate-900"
+            : item.level === 2
+              ? "pl-3 font-semibold text-slate-800"
+              : "pl-6 font-medium text-slate-600";
+        btn.className = `cursor-pointer w-full text-left px-2.5 py-1.5 rounded-lg leading-snug hover:bg-sky-50 hover:text-[#00274D] transition-colors focus-visible:outline-2 focus-visible:outline-[#0369A1] ${indentCls}`;
+        btn.textContent = `${item.level > 1 ? "• ".repeat(item.level - 1) : ""}${item.text}`;
+
+        btn.addEventListener(
+          "click",
+          () => {
+            const lenis = (window as any).lenis;
+            if (lenis) {
+              lenis.scrollTo(item.element, { offset: -96, duration: 0.8 });
+            } else {
+              item.element.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            if (supported) {
+              startReadingFrom(item.startChunkIndex);
+            }
+          },
+          { signal }
+        );
+        outlineList.appendChild(btn);
+      });
+    };
+
+    const speakCurrentChunk = (gen: number) => {
+      if (!supported || gen !== activeGeneration || playState !== "playing") return;
+      if (currentChunkIdx >= chunks.length) {
+        playState = "idle";
+        currentChunkIdx = 0;
+        updatePlaybackUi();
+        return;
+      }
+
+      const item = chunks[currentChunkIdx];
+      const utter = new SpeechSynthesisUtterance(item.text);
+      const voices = window.speechSynthesis.getVoices() || [];
+      const chosen = voices.find((v) => v.voiceURI === voiceSelect.value);
+      if (chosen) {
+        utter.voice = chosen;
+        utter.lang = chosen.lang;
+      } else {
+        utter.lang = getCurrentLang() === "en" ? "en-US" : "id-ID";
+      }
+      utter.rate = Number(rateInput.value) || 1.0;
+      utter.pitch = Number(pitchInput.value) || 1.0;
+
+      utter.onend = () => {
+        if (gen !== activeGeneration || playState !== "playing") return;
+        currentChunkIdx++;
+        speakCurrentChunk(gen);
+      };
+
+      utter.onerror = () => {
+        if (gen !== activeGeneration) return;
+        playState = "idle";
+        updatePlaybackUi();
+      };
+
+      updatePlaybackUi();
+      window.speechSynthesis.speak(utter);
+    };
+
+    const startReadingFrom = (chunkIndex: number) => {
+      if (!supported) return;
+      if (chunks.length === 0) buildPageOutlineAndChunks();
+      if (chunks.length === 0) return;
+
+      cancelSpeechOnly();
+      currentChunkIdx = Math.max(0, Math.min(chunkIndex, chunks.length - 1));
+      playState = "playing";
+      const gen = activeGeneration;
+      speakCurrentChunk(gen);
+    };
+
+    const setPanelOpen = (open: boolean) => {
+      panel.hidden = !open;
+      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        populateVoices();
+        buildPageOutlineAndChunks();
+        updatePlaybackUi();
+      }
+    };
+
+    toggleBtn.addEventListener(
+      "click",
+      () => {
+        setPanelOpen(panel.hidden);
+      },
+      { signal }
+    );
+
+    closeBtn?.addEventListener(
+      "click",
+      () => {
+        setPanelOpen(false);
+        toggleBtn.focus();
+      },
+      { signal }
+    );
+
+    playBtn.addEventListener(
+      "click",
+      () => {
+        if (!supported) return;
+        if (playState === "playing") {
+          cancelSpeechOnly();
+          playState = "paused";
+          updatePlaybackUi();
+        } else if (playState === "paused") {
+          playState = "playing";
+          speakCurrentChunk(activeGeneration);
+        } else {
+          startReadingFrom(0);
+        }
+      },
+      { signal }
+    );
+
+    stopBtn.addEventListener(
+      "click",
+      () => {
+        cancelSpeechOnly();
+        playState = "idle";
+        currentChunkIdx = 0;
+        updatePlaybackUi();
+      },
+      { signal }
+    );
+
+    voiceSelect.addEventListener(
+      "change",
+      () => {
+        prefs.voiceURI = voiceSelect.value;
+        savePrefs(prefs);
+        if (playState === "playing") {
+          startReadingFrom(currentChunkIdx);
+        }
+      },
+      { signal }
+    );
+
+    rateInput.addEventListener(
+      "input",
+      () => {
+        const val = Number(rateInput.value) || 1.0;
+        prefs.rate = val;
+        if (rateVal) rateVal.textContent = val.toFixed(1);
+        savePrefs(prefs);
+        if (playState === "playing") {
+          startReadingFrom(currentChunkIdx);
+        }
+      },
+      { signal }
+    );
+
+    pitchInput.addEventListener(
+      "input",
+      () => {
+        const val = Number(pitchInput.value) || 1.0;
+        prefs.pitch = val;
+        if (pitchVal) pitchVal.textContent = val.toFixed(1);
+        savePrefs(prefs);
+        if (playState === "playing") {
+          startReadingFrom(currentChunkIdx);
+        }
+      },
+      { signal }
+    );
+
+    refreshBtn?.addEventListener(
+      "click",
+      () => {
+        buildPageOutlineAndChunks();
+        populateVoices();
+        updatePlaybackUi();
+      },
+      { signal }
+    );
+
+    document.addEventListener(
+      "keydown",
+      (ev) => {
+        if (ev.key === "Escape" && !panel.hidden) {
+          setPanelOpen(false);
+          toggleBtn.focus();
+        }
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      "itpln:langchange",
+      () => {
+        buildPageOutlineAndChunks();
+        populateVoices();
+        updatePlaybackUi();
+      },
+      { signal }
+    );
+
+    if (supported) {
+      populateVoices();
+      window.speechSynthesis.addEventListener("voiceschanged", populateVoices, { signal });
+      window.setTimeout(populateVoices, 250);
+    }
+
+    buildPageOutlineAndChunks();
+    updatePlaybackUi();
+
+    window.addEventListener(
+      "beforeunload",
+      () => {
+        cancelSpeechOnly();
+      },
+      { signal }
+    );
+  }
+
+  document.addEventListener("astro:before-preparation", () => {
+    cancelSpeechOnly();
+    playState = "idle";
+    currentChunkIdx = 0;
+  });
+
+  document.addEventListener("astro:page-load", () => {
+    cancelSpeechOnly();
+    playState = "idle";
+    currentChunkIdx = 0;
+    setupVoiceReader();
+  });
+</script>

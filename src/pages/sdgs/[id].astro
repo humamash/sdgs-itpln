@@ -1,0 +1,471 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navbar from "../../components/Navbar.astro";
+import Footer from "../../components/Footer.astro";
+import { getCmsRepository } from "../../server/db";
+
+export const prerender = false;
+
+const goalNumber = Number(Astro.params.id);
+if (!Number.isInteger(goalNumber) || goalNumber < 1 || goalNumber > 17) {
+  return Astro.redirect("/#katalog-sdgs", 302);
+}
+
+const state = await getCmsRepository().getPublicState();
+const goal = state.sdgGoals.find((g) => g.number === goalNumber);
+
+if (!goal) {
+  return Astro.redirect("/#katalog-sdgs", 302);
+}
+
+const prevGoal = goal.number > 1 ? state.sdgGoals.find((g) => g.number === goal.number - 1) : null;
+const nextGoal = goal.number < 17 ? state.sdgGoals.find((g) => g.number === goal.number + 1) : null;
+const goalNews = state.news.filter((item) => item.sdgNumbers.includes(goal.number));
+
+const textColorClass = goal.isDarkText ? "text-[#0F172A]" : "text-white";
+const badgeBtnClass = goal.isDarkText
+  ? "bg-[#0F172A] text-white"
+  : "bg-white text-slate-900";
+const metricsBoxClass = goal.isDarkText
+  ? "bg-white/60 border-[#0F172A]/20 text-[#0F172A]"
+  : "bg-black/25 border-white/25 text-white";
+const isAuthenticated = Boolean(Astro.locals.adminSession);
+const pageMeta = JSON.stringify({
+  version: state.version,
+  page: "detail",
+  goalNumber: goal.number,
+});
+---
+
+<Layout title={`${goal.code}: ${goal.name} - SDGs Center ITPLN`}>
+  <Navbar siteSettings={state.siteSettings} reports={state.reports} isAuthenticated={isAuthenticated} />
+
+  <main id="main-content" tabindex="-1" class="flex-1 bg-white">
+    <section
+      id="sdg-detail-banner"
+      style={`background-color: ${goal.colorHex};`}
+      class={`py-14 sm:py-20 shadow-sm ${textColorClass}`}
+    >
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <a
+          href="/#katalog-sdgs"
+          class="inline-flex items-center min-h-[44px] gap-2 text-xs font-bold uppercase tracking-wider opacity-90 hover:opacity-100 mb-6 px-1 rounded transition-opacity"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+          </svg>
+          <span data-i18n="detail.back">Kembali ke Katalog 17 SDGs</span>
+        </a>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+          <div class="lg:col-span-2 space-y-4">
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-xl border-2 border-white/40 shrink-0 bg-white">
+                <img
+                  id="sdg-detail-icon"
+                  src={goal.icon}
+                  alt={`SDG ${goal.number} - ${goal.name}`}
+                  width="80"
+                  height="80"
+                  class="w-full h-full object-cover"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span
+                    id="sdg-detail-code"
+                    class={`px-3 py-1 rounded-md text-xs font-black uppercase tracking-wider ${badgeBtnClass}`}
+                  >
+                    {goal.code}
+                  </span>
+                  <span
+                    id="sdg-detail-flagship"
+                    hidden={!goal.priorityFlag}
+                    data-i18n="grid.card.flagship"
+                    class="px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider border border-current opacity-95"
+                  >
+                    Unggulan ITPLN
+                  </span>
+                </div>
+                <h1
+                  id="sdg-detail-name"
+                  data-lang-id={goal.nameId}
+                  data-lang-en={goal.name}
+                  class="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight"
+                >
+                  {goal.nameId}
+                </h1>
+              </div>
+            </div>
+
+            <p
+              id="sdg-detail-name-id"
+              data-lang-id={goal.name}
+              data-lang-en={goal.nameId}
+              class="text-base sm:text-xl font-bold opacity-95"
+            >
+              {goal.name}
+            </p>
+            <p
+              id="sdg-detail-mandate"
+              data-lang-id={goal.mandate}
+              data-lang-en={goal.unMandateTitle || goal.name}
+              class="text-sm sm:text-base opacity-95 max-w-2xl leading-relaxed"
+            >
+              {goal.mandate}
+            </p>
+          </div>
+
+          <div class={`p-6 sm:p-8 rounded-2xl border space-y-4 ${metricsBoxClass}`}>
+            <span data-i18n="detail.summaryTitle" class="text-xs font-bold uppercase tracking-widest opacity-85 block">
+              Ringkasan Capaian Kampus
+            </span>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <span id="sdg-detail-actions" class="text-3xl sm:text-4xl font-black tabular-nums block leading-none">
+                  {goal.actions}
+                </span>
+                <span data-i18n="detail.actionsLabel" class="text-xs font-semibold opacity-90 mt-1 block">
+                  Aksi & Pengabdian
+                </span>
+              </div>
+              <div>
+                <span id="sdg-detail-publications" class="text-3xl sm:text-4xl font-black tabular-nums block leading-none">
+                  {goal.publications}
+                </span>
+                <span data-i18n="detail.publicationsLabel" class="text-xs font-semibold opacity-90 mt-1 block">
+                  Publikasi Riset
+                </span>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-current/20 text-[11px] opacity-95 flex items-center gap-1.5 font-bold">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+              </svg>
+              <span data-i18n="detail.officialDoc">Dokumentasi Resmi SDGs Center ITPLN</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="py-14 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+      <section class="max-w-4xl space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-slate-100 border border-slate-200 text-xs font-bold text-[#00274D]">
+          <span
+            data-lang-id={`TARGET AGENDA PBB 2030 - TUJUAN ${goal.number}`}
+            data-lang-en={`UN AGENDA 2030 TARGET ${goal.number}`}
+          >
+            TARGET AGENDA PBB 2030 - TUJUAN {goal.number}
+          </span>
+        </div>
+        <h2 id="sdg-un-title" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          {goal.unMandateTitle}
+        </h2>
+        <p id="sdg-un-desc" class="text-sm sm:text-base text-slate-600 leading-relaxed">
+          {goal.unMandateDescription}
+        </p>
+        <div class="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          <strong data-i18n="detail.campusFocus" class="text-slate-900 block font-bold mb-1">Fokus Program ITPLN:</strong>
+          <span id="sdg-campus-summary">{goal.universityProgramSummary}</span>
+        </div>
+      </section>
+
+      <section class="space-y-8" id="sdg-programs-section">
+        <div class="border-b border-slate-200 pb-5">
+          <span id="sdg-programs-eyebrow" class="text-xs font-bold uppercase tracking-widest text-[#00274D] block mb-1.5">
+            {goal.programsEyebrow}
+          </span>
+          <h2 id="sdg-programs-title" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            {goal.programsTitle}
+          </h2>
+          <p id="sdg-programs-desc" class="text-sm text-slate-600 mt-2 max-w-2xl leading-relaxed">
+            {goal.programsDescription}
+          </p>
+        </div>
+
+        <div id="sdg-programs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {goal.programs.length === 0 ? (
+            <div class="col-span-full p-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-600">
+              Belum ada program tercatat pada sasaran ini. Admin dapat menambahkannya dari Dashboard Admin.
+            </div>
+          ) : (
+            goal.programs.map((p) => (
+              <div class="flex flex-col justify-between p-6 rounded-2xl bg-white border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
+                <div class="space-y-3">
+                  <span class="inline-block px-2.5 py-1 rounded-md bg-slate-100 text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    {p.category}
+                  </span>
+                  <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                    {p.title}
+                  </h3>
+                  <p class="text-xs font-semibold text-[#003B73]">
+                    {p.provider}
+                  </p>
+                  <p class="text-xs text-slate-600 leading-relaxed">
+                    {p.description}
+                  </p>
+                  {p.highlights.length > 0 && (
+                    <div class="pt-2">
+                      <span data-i18n="detail.keyHighlights" class="text-[11px] font-bold text-slate-800 uppercase block mb-1.5">
+                        Poin Utama:
+                      </span>
+                      <ul class="space-y-1.5 text-xs text-slate-600">
+                        {p.highlights.map((h) => (
+                          <li class="flex items-start gap-2">
+                            <span class="text-[#003B73] font-black" aria-hidden="true">•</span>
+                            <span>{h}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {p.sourceUrl && !p.sourceUrl.includes("sdgs.itpln.ac.id") && (
+                  <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600">
+                    <span data-i18n="detail.sourceLabel" class="font-normal text-slate-700">Sumber:</span>{" "}
+                    <a
+                      href={p.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-[#005580] hover:underline break-all"
+                    >
+                      {p.sourceUrl}
+                    </a>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      <section class="space-y-8" id="sdg-facilities-section">
+        <div class="border-b border-slate-200 pb-5">
+          <span id="sdg-facilities-eyebrow" class="text-xs font-bold uppercase tracking-widest text-[#00274D] block mb-1.5">
+            {goal.facilitiesEyebrow}
+          </span>
+          <h2 id="sdg-facilities-title" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            {goal.facilitiesTitle}
+          </h2>
+          <p id="sdg-facilities-desc" class="text-sm text-slate-600 mt-2 max-w-2xl leading-relaxed">
+            {goal.facilitiesDescription}
+          </p>
+        </div>
+
+        <div id="sdg-facilities-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {goal.facilities.length === 0 ? (
+            <div class="col-span-full p-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-600">
+              Belum ada aksi lapangan atau fasilitas tercatat pada sasaran ini.
+            </div>
+          ) : (
+            goal.facilities.map((f) => (
+              <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+                <div class="space-y-3">
+                  <span class="inline-block px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    {f.tag}
+                  </span>
+                  <h3 class="text-base font-bold text-slate-900 leading-snug">
+                    {f.title}
+                  </h3>
+                  {f.subLabel && (
+                    <p class="text-xs font-semibold text-slate-700">
+                      {f.subLabel}
+                    </p>
+                  )}
+                  <p class="text-xs text-slate-600 leading-relaxed">
+                    {f.description}
+                  </p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-200/80">
+                  <span data-i18n="detail.impactLabel" class="text-[11px] font-bold text-slate-800 block mb-1">
+                    Dampak & Capaian:
+                  </span>
+                  <p class="text-xs text-slate-700 italic">
+                    "{f.impact}"
+                  </p>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      <section class="space-y-6" id="sdg-policies-section">
+        <div class="border-b border-slate-200 pb-5">
+          <span id="sdg-policies-eyebrow" class="text-xs font-bold uppercase tracking-widest text-[#00274D] block mb-1.5">
+            {goal.policiesEyebrow}
+          </span>
+          <h2 id="sdg-policies-title" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            {goal.policiesTitle}
+          </h2>
+        </div>
+
+        <div id="sdg-policies-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {goal.policies.map((pol) => (
+            <div class="p-5 rounded-xl border border-slate-200 bg-white shadow-xs">
+              <h3 class="text-sm font-bold text-slate-900 mb-2">
+                {pol.title}
+              </h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                {pol.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="space-y-6" id="sdg-news-section">
+        <div class="border-b border-slate-200 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span data-i18n="detail.newsEyebrow" class="text-xs font-bold uppercase tracking-widest text-[#00274D] block mb-1.5">
+              BERITA &amp; DOKUMENTASI KEGIATAN
+            </span>
+            <h2
+              data-lang-id={`Berita Terkait ${goal.code}: ${goal.nameId}`}
+              data-lang-en={`Related News for ${goal.code}: ${goal.name}`}
+              class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight"
+            >
+              Berita Terkait {goal.code}: {goal.nameId}
+            </h2>
+            <p data-i18n="detail.newsDesc" class="text-sm text-slate-600 mt-2 max-w-2xl leading-relaxed">
+              Kabar terbaru, publikasi kegiatan, serta capaian implementasi yang dikelola melalui Dashboard Admin SDGs Center ITPLN.
+            </p>
+          </div>
+          {goalNews.length > 0 && (
+            <a
+              href={`/news?sdg=${goal.number}`}
+              class="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#00274D] hover:bg-[#003B73] text-white text-xs font-bold transition-colors shrink-0"
+            >
+              <span
+                data-lang-id={`Lihat Semua Berita (${goalNews.length})`}
+                data-lang-en={`View All News (${goalNews.length})`}
+              >
+                Lihat Semua Berita ({goalNews.length})
+              </span>
+              <span aria-hidden="true">→</span>
+            </a>
+          )}
+        </div>
+
+        <div id="sdg-news-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {goalNews.length === 0 ? (
+            <div class="col-span-full p-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-600">
+              Belum ada berita yang ditambahkan untuk {goal.code}. Admin dapat menambahkannya melalui Dashboard Admin.
+            </div>
+          ) : (
+            goalNews.slice(0, 6).map((item) => (
+              <article class="flex flex-col justify-between bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+                {item.image && (
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    width="640"
+                    height="360"
+                    loading="lazy"
+                    class="w-full h-44 object-cover border-b border-slate-200"
+                  />
+                )}
+                <div class="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#00274D] uppercase tracking-wider">
+                        {item.category}
+                      </span>
+                      <time datetime={item.publishedDate} class="text-slate-600 tabular-nums">
+                        {item.publishedDate}
+                      </time>
+                    </div>
+                    <h3 class="text-base font-black text-slate-900 leading-snug">
+                      <a
+                        href={`/news/${item.slug || item.id}`}
+                        class="hover:text-[#005580] transition-colors"
+                      >
+                        {item.title}
+                      </a>
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-3">
+                      {item.summary}
+                    </p>
+                  </div>
+
+                  <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span class="font-semibold truncate">{item.author}</span>
+                    <a
+                      href={`/news/${item.slug || item.id}`}
+                      data-i18n="detail.readNews"
+                      class="font-bold text-[#005580] hover:text-[#00274D] hover:underline shrink-0"
+                    >
+                      Baca Berita →
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      </section>
+
+      <div class="pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <a
+            href="/#katalog-sdgs"
+            data-i18n="detail.back"
+            class="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-[#00274D] hover:bg-[#003B73] rounded-lg transition-colors shadow-sm"
+          >
+            Kembali ke Katalog 17 SDGs
+          </a>
+          {isAuthenticated && (
+            <a
+              href={`/admin?tab=sdgs&goal=${goal.number}`}
+              data-astro-reload
+              data-lang-id={`Edit SDG ${goal.number} di Dashboard`}
+              data-lang-en={`Edit SDG ${goal.number} in Dashboard`}
+              class="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#00274D] bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-colors"
+            >
+              Edit SDG {goal.number} di Dashboard
+            </a>
+          )}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          {prevGoal && (
+            <a
+              href={`/sdgs/${prevGoal.number}`}
+              data-lang-id={`← SDG ${prevGoal.number}: ${prevGoal.nameId}`}
+              data-lang-en={`← SDG ${prevGoal.number}: ${prevGoal.name}`}
+              class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors"
+            >
+              ← SDG {prevGoal.number}: {prevGoal.nameId}
+            </a>
+          )}
+          {nextGoal && (
+            <a
+              href={`/sdgs/${nextGoal.number}`}
+              data-lang-id={`SDG ${nextGoal.number}: ${nextGoal.nameId} →`}
+              data-lang-en={`SDG ${nextGoal.number}: ${nextGoal.name} →`}
+              class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors"
+            >
+              SDG {nextGoal.number}: {nextGoal.nameId} →
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <Footer siteSettings={state.siteSettings} />
+
+  <script id="cms-initial-meta" type="application/json" set:html={pageMeta}></script>
+</Layout>
+
+<script>
+  import { initPublicLiveSync } from "../../scripts/publicLiveSync";
+
+  document.addEventListener("astro:page-load", () => {
+    initPublicLiveSync();
+  });
+</script>

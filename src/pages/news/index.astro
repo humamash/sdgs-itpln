@@ -1,0 +1,330 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navbar from "../../components/Navbar.astro";
+import Footer from "../../components/Footer.astro";
+import { getCmsRepository } from "../../server/db";
+import { shouldUseDarkText } from "../../server/db/contrast";
+
+export const prerender = false;
+
+const state = await getCmsRepository().getPublicState();
+const isAuthenticated = Boolean(Astro.locals.adminSession);
+const goalColorMap = new Map(state.sdgGoals.map((g) => [g.number, g.colorHex]));
+
+const pageMeta = JSON.stringify({
+  version: state.version,
+  page: "news",
+});
+
+const bootstrapData = JSON.stringify({
+  news: state.news,
+  sdgGoals: state.sdgGoals.map((g) => ({
+    number: g.number,
+    name: g.name,
+    nameId: g.nameId,
+    colorHex: g.colorHex,
+  })),
+  reports: state.reports.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    year: r.year,
+    title: r.title,
+  })),
+});
+
+const MONTH_SHORT_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+function getBadgeDate(iso: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  if (!m) return { day: "01", month: "Jan" };
+  return {
+    day: m[3],
+    month: MONTH_SHORT_ID[Math.max(0, Math.min(11, Number(m[2]) - 1))] || "Jan",
+  };
+}
+
+const sdgSpectrumColors = [
+  "#E5243B",
+  "#DDA63A",
+  "#4C9F38",
+  "#C5192D",
+  "#FF3A21",
+  "#26BDE2",
+  "#FCC30B",
+  "#A21942",
+  "#FD6925",
+  "#DD1367",
+  "#FD9D24",
+  "#BF8B2E",
+  "#3F7E44",
+  "#0A97D9",
+  "#56C02B",
+  "#00689D",
+  "#19486A",
+];
+---
+
+<Layout
+  title={`News - SDGs Center ${state.siteSettings.institutionName}`}
+  description="Portal berita resmi, liputan kegiatan, inovasi energi bersih, 17 SDGs, dan capaian THE Impact Rankings Institut Teknologi PLN."
+>
+  <Navbar
+    siteSettings={state.siteSettings}
+    reports={state.reports}
+    isAuthenticated={isAuthenticated}
+  />
+
+  <main id="main-content" tabindex="-1" class="flex-1 flex flex-col w-full bg-[#F8FAFC]">
+    <!-- Clean, Direct Editorial Newsroom Masthead -->
+    <section
+      class="relative w-full bg-[#061D38] text-white overflow-hidden"
+    >
+      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-semibold text-slate-300 mb-4">
+          <a href="/" class="hover:text-[#38BDF8] transition-colors">SDGs ITPLN</a>
+          <span aria-hidden="true">/</span>
+          <span class="text-white font-bold" aria-current="page">News</span>
+        </nav>
+
+        <div class="max-w-3xl space-y-2.5">
+          <h1 class="font-display text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.12]">
+            <span data-lang-id="Berita &amp; Inovasi. " data-lang-en="News &amp; Innovation. ">
+              Berita &amp; Inovasi.{" "}
+            </span>
+            <span
+              data-lang-id="Aksi nyata SDGs ITPLN."
+              data-lang-en="Real SDGs action at ITPLN."
+              class="sdg-text-gradient-light"
+            >
+              Aksi nyata SDGs ITPLN.
+            </span>
+          </h1>
+
+          <p
+            data-lang-id="Kabar riset energi bersih, beasiswa inklusif, pengabdian masyarakat, dan kolaborasi global Institut Teknologi PLN."
+            data-lang-en="Clean energy research, inclusive scholarships, community outreach, and global collaborations at Institut Teknologi PLN."
+            class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl"
+          >
+            Kabar riset energi bersih, beasiswa inklusif, pengabdian masyarakat, dan kolaborasi global Institut Teknologi PLN.
+          </p>
+        </div>
+      </div>
+
+      <div
+        class="relative z-10 grid grid-cols-[repeat(17,minmax(0,1fr))] h-1.5 pointer-events-none"
+        aria-hidden="true"
+      >
+        {sdgSpectrumColors.map((hex) => (
+          <div style={`background-color: ${hex};`} />
+        ))}
+      </div>
+    </section>
+
+    <!-- 2-Column Newsroom Feed & Sticky Editorial Sidebar -->
+    <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <div class="lg:col-span-8 space-y-6">
+          <div
+            id="news-active-filter-bar"
+            hidden
+            class="px-4 py-3 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3"
+          ></div>
+
+          <div id="news-portal-list" class="space-y-6">
+            {state.news.length === 0 ? (
+              <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 sm:p-12 text-center space-y-3">
+                <h2 class="text-lg font-black text-slate-900">
+                  Belum Ada Berita Dipublikasikan
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                  Seluruh berita yang ditambahkan melalui menu Berita &amp; News Portal di Dashboard Admin akan langsung tampil secara real-time di halaman ini.
+                </p>
+              </div>
+            ) : (
+              state.news.slice(0, 7).map((item) => {
+                const badgeDate = getBadgeDate(item.publishedDate);
+                return (
+                  <article
+                    data-news-id={item.id}
+                    class="flex flex-col sm:flex-row bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-shadow"
+                  >
+                    <div class="relative sm:w-64 lg:w-72 shrink-0 bg-slate-100 min-h-[190px] sm:min-h-full overflow-hidden">
+                      <img
+                        src={item.image || "/images/gedung-itpln.jpg"}
+                        alt={item.title}
+                        width="640"
+                        height="420"
+                        loading="lazy"
+                        class="w-full h-full object-cover"
+                      />
+                      <div class="absolute top-3.5 left-3.5 bg-[#00274D] text-white rounded-lg px-3 py-2 text-center shadow-md leading-none">
+                        <span class="block text-lg font-black tabular-nums">{badgeDate.day}</span>
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] mt-1">
+                          {badgeDate.month}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
+                      <div class="space-y-3">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#00274D] text-[11px] font-bold uppercase tracking-wider">
+                            {item.category}
+                          </span>
+                          {item.showOnRankings && (
+                            <span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-950 text-[11px] font-bold">
+                              THE Impact
+                            </span>
+                          )}
+                          {item.sdgNumbers.map((num) => {
+                            const bg = goalColorMap.get(num) || "#00274D";
+                            const dark = shouldUseDarkText(bg);
+                            return (
+                              <a
+                                href={`/sdgs/${num}`}
+                                style={`background-color: ${bg};`}
+                                class={`px-2 py-0.5 rounded text-[11px] font-extrabold ${
+                                  dark ? "text-[#0F172A]" : "text-white"
+                                }`}
+                              >
+                                SDG {String(num).padStart(2, "0")}
+                              </a>
+                            );
+                          })}
+                        </div>
+                        <h2 class="text-lg sm:text-xl font-black text-slate-900 leading-snug tracking-tight">
+                          <a
+                            href={`/news/${item.slug || item.id}`}
+                            class="hover:text-[#005580] transition-colors"
+                          >
+                            {item.title}
+                          </a>
+                        </h2>
+                        <p class="text-sm text-slate-600 leading-relaxed">
+                          {item.summary}
+                        </p>
+                      </div>
+
+                      <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                        <span class="font-semibold">
+                          {item.author} • {item.publishedDate}
+                        </span>
+                        <a
+                          href={`/news/${item.slug || item.id}`}
+                          class="font-extrabold text-[#005580] hover:text-[#00274D]"
+                        >
+                          Baca Artikel Lengkap →
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          <div id="news-pagination" class="flex flex-wrap items-center gap-2 pt-2"></div>
+        </div>
+
+        <!-- Sticky Editorial Sidebar -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-6" aria-label="Filter dan Arsip Berita">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <label for="news-search-input" data-i18n="news.searchLabel" class="block text-xs font-black uppercase tracking-wider text-slate-900">
+              Cari Berita
+            </label>
+            <div class="relative">
+              <input
+                id="news-search-input"
+                type="search"
+                data-i18n-placeholder="news.searchPlaceholder"
+                placeholder="Cari judul, topik SDG, atau kegiatan..."
+                class="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#00274D] focus:outline-none"
+              />
+              <svg
+                class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2.2"
+                aria-hidden="true"
+              >
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <h2 data-i18n="news.topicsTitle" class="text-xs font-black uppercase tracking-wider text-slate-900 pb-2 border-b border-slate-200">
+              Topik &amp; 17 SDGs
+            </h2>
+            <div id="news-category-sidebar" class="space-y-1 max-h-[340px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <h2 data-i18n="news.archivesTitle" class="text-xs font-black uppercase tracking-wider text-slate-900 pb-2 border-b border-slate-200">
+              Arsip Bulanan
+            </h2>
+            <div id="news-archive-sidebar" class="space-y-1 max-h-[320px] overflow-y-auto pr-1"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Accessible Full Article Quick Preview Modal -->
+  <div
+    id="news-reader-modal"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-label="Pratinjau Cepat Artikel Berita"
+    class="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+  >
+    <div class="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 sm:p-8">
+      <div class="flex items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-200">
+        <span data-i18n="news.modalEyebrow" class="text-xs font-extrabold uppercase tracking-widest text-[#005580]">
+          SDGs Center ITPLN • Pratinjau Cepat
+        </span>
+        <button
+          type="button"
+          id="news-reader-close"
+          data-i18n="news.modalClose"
+          class="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800"
+        >
+          Tutup
+        </button>
+      </div>
+      <div id="news-reader-body"></div>
+    </div>
+  </div>
+
+  <Footer siteSettings={state.siteSettings} />
+
+  <script id="cms-initial-meta" type="application/json" set:html={pageMeta}></script>
+  <script id="news-portal-bootstrap" type="application/json" set:html={bootstrapData}></script>
+</Layout>
+
+<script>
+  import { initNewsPortal } from "../../scripts/newsPortal";
+  import { initPublicLiveSync } from "../../scripts/publicLiveSync";
+
+  function bootNewsPage() {
+    initNewsPortal();
+    initPublicLiveSync();
+  }
+
+  document.addEventListener("astro:page-load", bootNewsPage);
+</script>

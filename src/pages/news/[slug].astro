@@ -1,0 +1,513 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navbar from "../../components/Navbar.astro";
+import Footer from "../../components/Footer.astro";
+import { getCmsRepository } from "../../server/db";
+import { shouldUseDarkText } from "../../server/db/contrast";
+import { parseNewsBodyBlocks } from "../../utils/newsBodyBlocks";
+
+export const prerender = false;
+
+const rawSlug = (Astro.params.slug || "").trim().toLowerCase();
+const state = await getCmsRepository().getPublicState();
+const article = state.news.find(
+  (n) =>
+    (n.slug || "").toLowerCase() === rawSlug ||
+    n.id.toLowerCase() === rawSlug
+);
+
+if (!article) {
+  return Astro.redirect("/news", 302);
+}
+
+const isAuthenticated = Boolean(Astro.locals.adminSession);
+const goalMap = new Map(state.sdgGoals.map((g) => [g.number, g]));
+const otherNews = state.news
+  .filter((n) => n.id !== article.id)
+  .sort((a, b) => {
+    const aOverlap = a.sdgNumbers.filter((x) => article.sdgNumbers.includes(x)).length;
+    const bOverlap = b.sdgNumbers.filter((x) => article.sdgNumbers.includes(x)).length;
+    if (bOverlap !== aOverlap) return bOverlap - aOverlap;
+    return b.publishedDate.localeCompare(a.publishedDate);
+  })
+  .slice(0, 5);
+
+const MONTH_LONG_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+const MONTH_LONG_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function formatDateLong(iso: string, en = false): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  if (!m) return iso;
+  const idx = Math.max(0, Math.min(11, Number(m[2]) - 1));
+  const months = en ? MONTH_LONG_EN : MONTH_LONG_ID;
+  return `${Number(m[3])} ${months[idx]} ${m[1]}`;
+}
+
+const blocks = parseNewsBodyBlocks(article.content || article.summary || "", article.title);
+
+const inlineImageSrcs = new Set(
+  blocks.filter((b) => b.type === "image").map((b) => b.src)
+);
+const isRealArticlePhoto =
+  Boolean(article.image) &&
+  (article.image !== "/images/gedung-itpln.jpg" ||
+    (article.galleryImages || []).includes(article.image));
+const showTopCover = isRealArticlePhoto && !inlineImageSrcs.has(article.image);
+const extraGallery = (article.galleryImages || []).filter(
+  (src) => src && !inlineImageSrcs.has(src) && src !== (showTopCover ? article.image : "")
+);
+
+const pageMeta = JSON.stringify({
+  version: state.version,
+  page: "news-detail",
+  newsSlug: article.slug || article.id,
+});
+
+const sdgSpectrumColors = [
+  "#E5243B",
+  "#DDA63A",
+  "#4C9F38",
+  "#C5192D",
+  "#FF3A21",
+  "#26BDE2",
+  "#FCC30B",
+  "#A21942",
+  "#FD6925",
+  "#DD1367",
+  "#FD9D24",
+  "#BF8B2E",
+  "#3F7E44",
+  "#0A97D9",
+  "#56C02B",
+  "#00689D",
+  "#19486A",
+];
+---
+
+<Layout
+  title={`${article.title} - News SDGs Center ${state.siteSettings.institutionName}`}
+  description={article.summary}
+>
+  <Navbar
+    siteSettings={state.siteSettings}
+    reports={state.reports}
+    isAuthenticated={isAuthenticated}
+  />
+
+  <main id="main-content" tabindex="-1" class="flex-1 flex flex-col w-full bg-[#F8FAFC]">
+    <!-- Editorial Article Masthead -->
+    <section
+      class="relative w-full bg-[#001730] text-white overflow-hidden"
+      style="background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 36px 36px;"
+    >
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-300 mb-5">
+          <a href="/" class="hover:text-[#38BDF8] transition-colors">SDGs ITPLN</a>
+          <span aria-hidden="true">/</span>
+          <a href="/news" class="hover:text-[#38BDF8] transition-colors">News</a>
+          <span aria-hidden="true">/</span>
+          <span id="news-detail-breadcrumb" class="text-white font-bold line-clamp-1" aria-current="page">
+            {article.title}
+          </span>
+        </nav>
+
+        <div class="max-w-4xl space-y-4">
+          <div id="news-detail-badges" class="flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1 rounded-md bg-white/10 border border-white/20 text-[#38BDF8] text-[11px] font-extrabold uppercase tracking-wider">
+              {article.category}
+            </span>
+            {article.showOnRankings && (
+              <span class="px-3 py-1 rounded-md bg-amber-300 text-amber-950 text-[11px] font-extrabold">
+                THE Impact Rankings
+              </span>
+            )}
+            {article.sdgNumbers.map((num) => {
+              const goal = goalMap.get(num);
+              const bg = goal?.colorHex || "#00A3E0";
+              const dark = shouldUseDarkText(bg);
+              return (
+                <a
+                  href={`/sdgs/${num}`}
+                  style={`background-color: ${bg};`}
+                  class={`px-2.5 py-1 rounded-md text-[11px] font-extrabold ${
+                    dark ? "text-[#0F172A]" : "text-white"
+                  } hover:opacity-90 transition-opacity`}
+                >
+                  SDG {String(num).padStart(2, "0")}
+                </a>
+              );
+            })}
+          </div>
+
+          <h1
+            id="news-detail-title"
+            class="text-2xl sm:text-4xl lg:text-[42px] font-black tracking-tight text-white leading-[1.15]"
+          >
+            {article.title}
+          </h1>
+
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs sm:text-sm text-slate-200">
+            <span class="inline-flex items-center gap-2">
+              <span data-i18n="news.detail.authorLabel" class="text-slate-400">Penulis:</span>
+              <strong id="news-detail-author" class="text-white font-bold">
+                {article.author}
+              </strong>
+            </span>
+            <span aria-hidden="true" class="text-slate-500">•</span>
+            <span class="inline-flex items-center gap-2">
+              <span data-i18n="news.detail.dateLabel" class="text-slate-400">Tanggal:</span>
+              <time
+                id="news-detail-date"
+                datetime={article.publishedDate}
+                data-lang-id={formatDateLong(article.publishedDate, false)}
+                data-lang-en={formatDateLong(article.publishedDate, true)}
+                class="text-white font-bold tabular-nums"
+              >
+                {formatDateLong(article.publishedDate, false)}
+              </time>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="grid grid-cols-[repeat(17,minmax(0,1fr))] h-1.5 pointer-events-none"
+        aria-hidden="true"
+      >
+        {sdgSpectrumColors.map((hex) => (
+          <div style={`background-color: ${hex};`} />
+        ))}
+      </div>
+    </section>
+
+    <!-- 2-Column Editorial Article Reader -->
+    <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <!-- Main Story Column -->
+        <article class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          {showTopCover && (
+            <div id="news-detail-top-cover" class="w-full bg-slate-100 border-b border-slate-200">
+              <img
+                src={article.image}
+                alt={article.title}
+                width="1200"
+                height="720"
+                class="w-full max-h-[460px] object-cover"
+              />
+            </div>
+          )}
+
+          <div class="p-6 sm:p-8 lg:p-10 space-y-7">
+            <!-- Executive Lead -->
+            <p
+              id="news-detail-summary"
+              class="text-base sm:text-lg font-semibold text-slate-800 leading-relaxed bg-slate-50 border-l-4 border-[#00A3E0] px-5 py-4 rounded-r-xl"
+            >
+              {article.summary}
+            </p>
+
+            <!-- Rich Article Body (Paragraphs, Headings, Lists, Tables, Quotes, PDFs, Videos, Inline Figures) -->
+            <div id="news-detail-body" class="space-y-6">
+              {blocks.map((block) =>
+                block.type === "image" ? (
+                  <figure class="my-6 rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 shadow-xs">
+                    <img
+                      src={block.src}
+                      alt={block.alt}
+                      width="1200"
+                      height="800"
+                      loading="lazy"
+                      class="w-full h-auto object-cover"
+                    />
+                    {block.alt && block.alt !== article.title && (
+                      <figcaption class="px-4 py-3 text-xs text-slate-600 leading-relaxed border-t border-slate-200 bg-white">
+                        {block.alt}
+                      </figcaption>
+                    )}
+                  </figure>
+                ) : block.type === "pdf" ? (
+                  <div class="p-4 sm:p-5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1 min-w-0">
+                      <span data-i18n="news.detail.pdfBadge" class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-[#005580]">
+                        Dokumen Lampiran PDF
+                      </span>
+                      <p class="text-sm font-bold text-slate-900 break-words">
+                        {block.label}
+                      </p>
+                    </div>
+                    <a
+                      href={block.src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-i18n="news.detail.pdfBtn"
+                      class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#00274D] hover:bg-[#003B73] text-white text-xs font-bold shrink-0 transition-colors"
+                    >
+                      Buka / Unduh PDF →
+                    </a>
+                  </div>
+                ) : block.type === "youtube" ? (
+                  <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-video shadow-xs">
+                    <iframe
+                      src={block.embedUrl}
+                      title={article.title}
+                      loading="lazy"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowfullscreen
+                      class="w-full h-full border-0"
+                    />
+                  </div>
+                ) : block.type === "heading" ? (
+                  block.level === 2 ? (
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight pt-2">
+                      {block.text}
+                    </h2>
+                  ) : (
+                    <h3 class="text-lg sm:text-xl font-extrabold text-[#00274D] tracking-tight pt-2">
+                      {block.text}
+                    </h3>
+                  )
+                ) : block.type === "list" ? (
+                  block.ordered ? (
+                    <ol class="list-decimal pl-6 space-y-2 text-sm sm:text-base text-slate-700 leading-[1.75]">
+                      {block.items.map((li) => (
+                        <li>{li}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <ul class="list-disc pl-6 space-y-2 text-sm sm:text-base text-slate-700 leading-[1.75]">
+                      {block.items.map((li) => (
+                        <li>{li}</li>
+                      ))}
+                    </ul>
+                  )
+                ) : block.type === "table" ? (
+                  <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs">
+                    <table class="min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm">
+                      <thead class="bg-[#00274D] text-white">
+                        <tr>
+                          {block.headers.map((h) => (
+                            <th scope="col" class="px-3.5 py-2.5 font-bold whitespace-nowrap">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-200 bg-white text-slate-700">
+                        {block.rows.map((row) => (
+                          <tr class="odd:bg-white even:bg-slate-50/70">
+                            {row.map((cell) => (
+                              <td class="px-3.5 py-2.5 align-top">{cell}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : block.type === "quote" ? (
+                  <blockquote class="pl-5 py-2 border-l-4 border-[#00274D] text-base sm:text-lg font-medium text-slate-800 italic leading-relaxed bg-slate-50/70 pr-4 rounded-r-xl">
+                    {block.text}
+                  </blockquote>
+                ) : (
+                  <p class="text-sm sm:text-base text-slate-700 leading-[1.8] whitespace-pre-line">
+                    {block.text}
+                  </p>
+                )
+              )}
+            </div>
+
+            <!-- Extra Photo Gallery (if admin added gallery images not already inline) -->
+            <div id="news-detail-gallery" hidden={extraGallery.length === 0} class="pt-4 border-t border-slate-200 space-y-4">
+              <h2 data-i18n="news.detail.gallery" class="text-sm font-black uppercase tracking-wider text-slate-900">
+                Dokumentasi Foto
+              </h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {extraGallery.map((src, idx) => (
+                  <figure class="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <img
+                      src={src}
+                      alt={`${article.title} - Dokumentasi ${idx + 1}`}
+                      width="800"
+                      height="540"
+                      loading="lazy"
+                      class="w-full h-56 object-cover"
+                    />
+                  </figure>
+                ))}
+              </div>
+            </div>
+
+            <!-- Internal Tags Row (links to /news?q=tag, never bounces externally) -->
+            <div
+              id="news-detail-tags-wrap"
+              hidden={(article.tags || []).length === 0}
+              class="pt-6 border-t border-slate-200 flex flex-wrap items-center gap-2"
+            >
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mr-1">
+                Tags:
+              </span>
+              <div id="news-detail-tags" class="flex flex-wrap items-center gap-2">
+                {(article.tags || []).map((tag) => (
+                  <a
+                    href={`/news?q=${encodeURIComponent(tag)}`}
+                    class="px-3 py-1 rounded-full bg-slate-100 hover:bg-[#00274D] text-slate-700 hover:text-white text-xs font-semibold transition-colors"
+                  >
+                    #{tag}
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <!-- Author Attribution & Back Action -->
+            <div class="pt-6 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-full bg-[#00274D] text-white flex items-center justify-center font-black text-sm shrink-0">
+                  IT
+                </div>
+                <div>
+                  <span data-i18n="news.detail.publishedBy" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Dipublikasikan Oleh
+                  </span>
+                  <span id="news-detail-author-card" class="block text-sm font-black text-slate-900">
+                    {article.author}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                {article.sourceUrl && (
+                  <a
+                    id="news-detail-source-link"
+                    href={article.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="min-h-[42px] inline-flex items-center px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-[#005580]"
+                  >
+                    Sumber Eksternal
+                  </a>
+                )}
+                <a
+                  href="/news"
+                  class="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#00274D] hover:bg-[#003B73] text-white text-xs font-bold transition-colors"
+                >
+                  <span aria-hidden="true">←</span>
+                  <span data-i18n="news.detail.back">Kembali ke Portal Berita</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Sticky Right Sidebar -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-6" aria-label="Informasi Terkait Berita">
+          {article.sdgNumbers.length > 0 && (
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <h2 data-i18n="news.detail.relatedSdgs" class="text-xs font-black uppercase tracking-wider text-slate-900 pb-2 border-b border-slate-200">
+                Kategori SDGs Terkait
+              </h2>
+              <div id="news-detail-sdg-cards" class="space-y-2">
+                {article.sdgNumbers.map((num) => {
+                  const goal = goalMap.get(num);
+                  const bg = goal?.colorHex || "#00274D";
+                  const dark = shouldUseDarkText(bg);
+                  return (
+                    <a
+                      href={`/sdgs/${num}`}
+                      class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50/70 border border-slate-200 hover:border-slate-300 hover:bg-white transition-all"
+                    >
+                      <span
+                        style={`background-color: ${bg};`}
+                        class={`w-9 h-9 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
+                          dark ? "text-[#0F172A]" : "text-white"
+                        }`}
+                      >
+                        {String(num).padStart(2, "0")}
+                      </span>
+                      <div class="min-w-0">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          SDG {String(num).padStart(2, "0")} - {goal?.name || ""}
+                        </span>
+                        <span
+                          data-lang-id={goal?.nameId || `Goal ${num}`}
+                          data-lang-en={goal?.name || `Goal ${num}`}
+                          class="block text-xs font-extrabold text-slate-900 truncate"
+                        >
+                          {goal?.nameId || `Goal ${num}`}
+                        </span>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {otherNews.length > 0 && (
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <h2 data-i18n="news.detail.moreNews" class="text-xs font-black uppercase tracking-wider text-slate-900 pb-2 border-b border-slate-200">
+                Berita Lainnya
+              </h2>
+              <div id="news-detail-related" class="space-y-3">
+                {otherNews.map((item) => (
+                  <a
+                    href={`/news/${item.slug || item.id}`}
+                    class="block p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-300 transition-colors space-y-1"
+                  >
+                    <span class="text-[11px] font-bold text-[#005580] tabular-nums">
+                      {item.publishedDate}
+                    </span>
+                    <span class="block text-xs font-black text-slate-900 leading-snug line-clamp-2">
+                      {item.title}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <Footer siteSettings={state.siteSettings} />
+
+  <script id="cms-initial-meta" type="application/json" set:html={pageMeta}></script>
+</Layout>
+
+<script>
+  import { initNewsDetailLiveSync } from "../../scripts/newsPortal";
+  import { initPublicLiveSync } from "../../scripts/publicLiveSync";
+
+  function bootNewsDetail() {
+    initNewsDetailLiveSync();
+    initPublicLiveSync();
+  }
+
+  document.addEventListener("astro:page-load", bootNewsDetail);
+</script>

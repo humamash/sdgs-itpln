@@ -1,0 +1,299 @@
+---
+import type { SdgGoalRecord } from "../server/db/types";
+import SDGCard from "./SDGCard.astro";
+
+interface Props {
+  goals: SdgGoalRecord[];
+  bannerLogo?: string;
+}
+
+const { goals, bannerLogo } = Astro.props;
+const bannerLogoSrc = bannerLogo || "/images/logo-sdgs-center-itpln.png";
+const flagshipCount = goals.filter((g) => g.priorityFlag).length;
+
+const categories = [
+  { id: "all", label: `Semua (${goals.length})`, labelEn: `All (${goals.length})` },
+  { id: "flagship", label: `Unggulan ITPLN (${flagshipCount})`, labelEn: `ITPLN Flagship (${flagshipCount})` },
+  { id: "energy", label: "Energi & Iklim (5)", labelEn: "Energy & Climate (5)" },
+  { id: "social", label: "Sosial & Edukasi (6)", labelEn: "Social & Education (6)" },
+  { id: "governance", label: "Tata Kelola (6)", labelEn: "Governance (6)" },
+];
+---
+
+<section
+  id="katalog-sdgs"
+  class="py-16 lg:py-24 bg-slate-50 border-b border-slate-200 scroll-mt-24"
+  aria-labelledby="sdg-grid-title"
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-3xl mb-10 sm:mb-12 space-y-2.5">
+      <span data-i18n="grid.tag" class="text-xs font-extrabold uppercase tracking-[0.2em] text-[#005580] block">
+        KATALOG 17 SASARAN PBB
+      </span>
+
+      <h2
+        id="sdg-grid-title"
+        class="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.12]"
+      >
+        <span data-lang-id="17 Sasaran SDGs. " data-lang-en="17 Global Goals. ">
+          17 Sasaran SDGs.{" "}
+        </span>
+        <span
+          data-lang-id="Aksi nyata untuk masa depan."
+          data-lang-en="Real action for a green future."
+          class="sdg-text-gradient"
+        >
+          Aksi nyata untuk masa depan.
+        </span>
+      </h2>
+      <p data-i18n="grid.desc" class="text-base sm:text-lg text-slate-600 pt-1 leading-relaxed">
+        Pilih dan jelajahi implementasi terperinci, target capaian, inovasi teknologi, serta bukti aksi sivitas akademika ITPLN di setiap sasaran.
+      </p>
+    </div>
+
+    <div
+      class="flex items-center gap-2 overflow-x-auto pb-4 mb-8"
+      role="tablist"
+      aria-label="Filter Kategori SDGs"
+    >
+      {categories.map((cat, idx) => (
+        <button
+          type="button"
+          role="tab"
+          data-category={cat.id}
+          data-lang-id={cat.label}
+          data-lang-en={cat.labelEn}
+          class={`sdg-filter-btn min-h-[44px] px-5 py-2.5 text-xs font-bold rounded-lg border transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-itpln-cyan ${
+            idx === 0
+              ? "bg-[#00274D] text-white border-[#00274D] shadow-xs"
+              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+          }`}
+          aria-selected={idx === 0 ? "true" : "false"}
+        >
+          {cat.label}
+        </button>
+      ))}
+    </div>
+
+    <div
+      id="sdg-cards-container"
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
+    >
+      {goals.map((goal) => (
+        <div
+          class="sdg-grid-item"
+          data-number={goal.number}
+          data-is-flagship={goal.priorityFlag ? "true" : "false"}
+          data-is-energy={[6, 7, 12, 13, 14].includes(goal.number) ? "true" : "false"}
+          data-is-social={[1, 2, 3, 4, 5, 10].includes(goal.number) ? "true" : "false"}
+          data-is-governance={[8, 9, 11, 15, 16, 17].includes(goal.number) ? "true" : "false"}
+        >
+          <SDGCard goal={goal} />
+        </div>
+      ))}
+
+      <div
+        id="sdg-summary-banner"
+        class="sdg-grid-item hidden lg:flex lg:col-span-3 h-[370px] sm:h-[390px] rounded-2xl bg-gradient-to-br from-[#001F42] via-[#003B73] to-[#005B8F] p-8 sm:p-12 items-center justify-center gap-8 shadow-lg border border-sky-400/25 overflow-hidden relative"
+        data-is-all-only="true"
+      >
+        <img
+          id="sdg-banner-logo-img"
+          src={bannerLogoSrc}
+          alt="Logo SDGs Center Institut Teknologi PLN"
+          width="176"
+          height="176"
+          class="w-36 h-36 sm:w-44 sm:h-44 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.35)] shrink-0"
+        />
+        <div class="flex flex-col justify-center max-w-md space-y-2.5">
+          <span data-i18n="grid.banner.eyebrow" class="text-xs font-black uppercase tracking-[0.22em] text-[#7DD3FC]">
+            INISIATIF PERSERIKATAN BANGSA-BANGSA
+          </span>
+          <h3 data-i18n="grid.banner.title" class="font-display text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">
+            TUJUAN PEMBANGUNAN BERKELANJUTAN
+          </h3>
+          <div class="sdg-accent-bar w-24" aria-hidden="true"></div>
+          <p data-i18n="grid.banner.desc" class="text-xs sm:text-sm text-slate-100 pt-1 leading-relaxed">
+            17 Sasaran Global terintegrasi untuk mengakhiri kemiskinan, melindungi bumi, dan memastikan kemakmuran bagi seluruh umat manusia pada tahun 2030.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-12 text-center">
+      <p data-i18n="grid.footnote" class="text-xs text-slate-600 max-w-xl mx-auto leading-relaxed">
+        Setiap inisiatif dirancang selaras dengan target Tujuan Pembangunan Berkelanjutan Bappenas RI
+        dan standar pelaporan Times Higher Education (THE) Impact Rankings.
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap } from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+  gsap.registerPlugin(ScrollTrigger);
+
+  function initSDGGridMotion() {
+    const cards = document.querySelectorAll<HTMLElement>("[data-sdg-card]");
+    const filterBtns = document.querySelectorAll<HTMLButtonElement>(".sdg-filter-btn");
+    const gridItems = document.querySelectorAll<HTMLElement>(".sdg-grid-item");
+    const container = document.getElementById("sdg-cards-container");
+
+    if (!container) return;
+
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!prefersReduced) {
+      ScrollTrigger.create({
+        trigger: container,
+        start: "top 92%",
+        once: true,
+        onEnter: () => {
+          gsap.fromTo(
+            gridItems,
+            { y: 14, scale: 0.985 },
+            {
+              y: 0,
+              scale: 1,
+              duration: 0.45,
+              stagger: 0.025,
+              ease: "power2.out",
+            }
+          );
+        },
+      });
+    }
+
+    function closeAllCards() {
+      cards.forEach((c) => {
+        c.classList.remove("is-active");
+        c.setAttribute("aria-expanded", "false");
+      });
+    }
+
+    cards.forEach((card) => {
+      card.addEventListener("click", (e) => {
+        const target = e.target as HTMLElement;
+        if (target.closest(".sdg-read-more-btn")) {
+          return;
+        }
+        const isActive = card.classList.contains("is-active");
+        closeAllCards();
+        if (!isActive) {
+          card.classList.add("is-active");
+          card.setAttribute("aria-expanded", "true");
+        }
+      });
+
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          const target = e.target as HTMLElement;
+          if (target.closest(".sdg-read-more-btn")) return;
+
+          e.preventDefault();
+          const isActive = card.classList.contains("is-active");
+          closeAllCards();
+          if (!isActive) {
+            card.classList.add("is-active");
+            card.setAttribute("aria-expanded", "true");
+          }
+        } else if (e.key === "Escape") {
+          closeAllCards();
+        }
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest("[data-sdg-card]")) {
+        closeAllCards();
+      }
+    });
+
+    let isFiltering = false;
+
+    function applyCategoryFilter(category: string | null) {
+      gridItems.forEach((item) => {
+        let isVisible = false;
+        if (item.getAttribute("data-is-all-only") === "true") {
+          isVisible = category === "all";
+        } else if (category === "all") {
+          isVisible = true;
+        } else if (category === "flagship") {
+          isVisible = item.getAttribute("data-is-flagship") === "true";
+        } else if (category === "energy") {
+          isVisible = item.getAttribute("data-is-energy") === "true";
+        } else if (category === "social") {
+          isVisible = item.getAttribute("data-is-social") === "true";
+        } else if (category === "governance") {
+          isVisible = item.getAttribute("data-is-governance") === "true";
+        }
+
+        item.style.display = isVisible ? "" : "none";
+      });
+    }
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (isFiltering) return;
+        const category = btn.getAttribute("data-category");
+
+        filterBtns.forEach((b) => {
+          b.classList.remove("bg-[#00274D]", "text-white", "border-[#00274D]", "shadow-xs");
+          b.classList.add("bg-white", "text-slate-700", "border-slate-200");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("bg-[#00274D]", "text-white", "border-[#00274D]", "shadow-xs");
+        btn.classList.remove("bg-white", "text-slate-700", "border-slate-200");
+        btn.setAttribute("aria-selected", "true");
+
+        closeAllCards();
+
+        if (prefersReduced) {
+          applyCategoryFilter(category);
+          return;
+        }
+
+        isFiltering = true;
+        const currentlyVisible = Array.from(gridItems).filter((item) => item.style.display !== "none");
+
+        gsap.to(currentlyVisible, {
+          opacity: 0,
+          scale: 0.94,
+          y: -6,
+          duration: 0.18,
+          ease: "power2.in",
+          onComplete: () => {
+            applyCategoryFilter(category);
+            const newlyVisible = Array.from(gridItems).filter((item) => item.style.display !== "none");
+            gsap.fromTo(
+              newlyVisible,
+              { opacity: 0, scale: 0.9, y: 16 },
+              {
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                duration: 0.35,
+                stagger: 0.03,
+                ease: "back.out(1.2)",
+                onComplete: () => {
+                  isFiltering = false;
+                  ScrollTrigger.refresh();
+                },
+              }
+            );
+          },
+        });
+      });
+    });
+
+    (window as any).__itplnReapplySdgFilter = () => {
+      const selected = document.querySelector<HTMLButtonElement>(".sdg-filter-btn[aria-selected='true']");
+      applyCategoryFilter(selected?.getAttribute("data-category") || "all");
+    };
+  }
+
+  document.addEventListener("astro:page-load", initSDGGridMotion);
+</script>

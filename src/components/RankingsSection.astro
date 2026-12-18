@@ -1,0 +1,344 @@
+---
+import type { NewsArticleRecord, RankingsSectionRecord } from "../server/db/types";
+
+interface Props {
+  rankings: RankingsSectionRecord;
+  news?: NewsArticleRecord[];
+}
+
+const { rankings } = Astro.props;
+
+const rankTitleMap: Record<string, { id: string; en: string }> = {
+  "WORLDWIDE RANK": { id: "PERINGKAT DUNIA", en: "WORLDWIDE RANK" },
+  "ASEAN RANK": { id: "PERINGKAT ASEAN", en: "ASEAN RANK" },
+  "DOMESTIC RANK": { id: "PERINGKAT NASIONAL", en: "DOMESTIC RANK" },
+};
+
+const rankScopeMap: Record<string, { id: string; en: string }> = {
+  DUNIA: { id: "DUNIA", en: "WORLDWIDE" },
+  "ASIA TENGGARA": { id: "ASIA TENGGARA", en: "SOUTHEAST ASIA" },
+  "NASIONAL (INDONESIA)": { id: "NASIONAL (INDONESIA)", en: "NATIONAL (INDONESIA)" },
+};
+
+const tierStyles = [
+  {
+    ribbon: "from-[#0284C7] via-[#00A3E0] to-[#38BDF8]",
+    surface: "from-[#001F42] via-[#003161] to-[#004A85]",
+    ring: "border-[#38BDF8]/50",
+    glow: "shadow-[0_18px_40px_-12px_rgba(0,163,224,0.45)]",
+    badgeBg: "bg-sky-400/20 text-sky-200 border-sky-300/35",
+    tierId: "Peringkat Global",
+    tierEn: "Global Standing",
+  },
+  {
+    ribbon: "from-[#0D9488] via-[#10B981] to-[#34D399]",
+    surface: "from-[#022C3A] via-[#064E5B] to-[#0B6A74]",
+    ring: "border-emerald-300/50",
+    glow: "shadow-[0_18px_40px_-12px_rgba(16,185,129,0.42)]",
+    badgeBg: "bg-emerald-400/20 text-emerald-100 border-emerald-300/35",
+    tierId: "Peringkat Regional",
+    tierEn: "Regional Standing",
+  },
+  {
+    ribbon: "from-[#D97706] via-[#F59E0B] to-[#FDE047]",
+    surface: "from-[#0B1730] via-[#172549] to-[#1E3361]",
+    ring: "border-[#FACC15]/60",
+    glow: "shadow-[0_18px_40px_-12px_rgba(245,158,11,0.38)]",
+    badgeBg: "bg-amber-400/20 text-amber-200 border-amber-300/40",
+    tierId: "Peringkat Terbaik Nasional",
+    tierEn: "Top National Standing",
+  },
+];
+---
+
+<section
+  id="rankings"
+  class="py-16 lg:py-24 bg-gradient-to-b from-[#F8FAFC] via-white to-[#F1F5F9] border-b border-slate-200 overflow-hidden scroll-mt-24"
+  aria-labelledby="rankings-title"
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- Prestigious Header with Official THE Impact Rankings Logo Lockup -->
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 lg:mb-14">
+      <div class="max-w-2xl space-y-3">
+        <span
+          id="rankings-tag"
+          data-lang-id={rankings.tag}
+          data-lang-en={rankings.tagEn}
+          class="text-xs font-extrabold uppercase tracking-[0.2em] text-[#005580] block"
+        >
+          {rankings.tag}
+        </span>
+
+        <h2
+          id="rankings-title"
+          class="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.12]"
+        >
+          <span
+            data-lang-id="Capaian Global. "
+            data-lang-en="Global Standing. "
+          >
+            Capaian Global.{" "}
+          </span>
+          <span class="sdg-text-gradient">THE Impact Rankings ITPLN.</span>
+        </h2>
+        <p
+          id="rankings-desc"
+          data-lang-id={rankings.description}
+          data-lang-en={rankings.descriptionEn}
+          class="text-base sm:text-lg text-slate-600 pt-1 leading-relaxed"
+        >
+          {rankings.description}
+        </p>
+      </div>
+
+      <!-- Official Times Higher Education + Impact Rankings Wheel Badge -->
+      <div class="inline-flex items-center gap-4 px-5 py-4 rounded-2xl bg-white border border-slate-200 shadow-md shrink-0 self-start lg:self-end">
+        <img
+          src="/images/rankings/times-higher-education.svg"
+          alt="Logo Resmi Times Higher Education"
+          width="116"
+          height="46"
+          class="h-10 sm:h-11 w-auto object-contain"
+        />
+        <span class="w-px h-10 bg-slate-200" aria-hidden="true"></span>
+        <div class="flex items-center gap-2.5">
+          <img
+            src="/images/rankings/world-impact-rankings.svg"
+            alt="Emblem Resmi THE Impact Rankings"
+            width="44"
+            height="44"
+            class="w-10 h-10 sm:w-11 sm:h-11 object-contain"
+          />
+          <div class="leading-tight">
+            <span class="block font-display text-xs sm:text-sm font-black text-slate-900 tracking-tight">
+              IMPACT RANKINGS
+            </span>
+            <span
+              data-lang-id="Pemeringkatan SDGs Dunia"
+              data-lang-en="Global SDGs Assessment"
+              class="block text-[10px] font-bold uppercase tracking-wider text-[#005580] mt-0.5"
+            >
+              Pemeringkatan SDGs Dunia
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prestigious Institutional Overall Rank Award Cards (Tel-U Inspired) -->
+    <div id="overall-ranks-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-7">
+      {rankings.overallRanks.map((rank, idx) => {
+        const tier = tierStyles[idx % tierStyles.length];
+        const mappedTitle = rankTitleMap[rank.title.toUpperCase()];
+        const mappedScope = rankScopeMap[rank.scope.toUpperCase()];
+        return (
+          <div
+            data-overall-rank-id={rank.id}
+            class={`rank-card group relative flex flex-col justify-between rounded-3xl overflow-hidden bg-gradient-to-br ${tier.surface} text-white border border-white/15 ${tier.glow} hover:-translate-y-1.5 transition-all duration-300`}
+          >
+            <!-- Top Vibrant Multi-Tone Accent Ribbon -->
+            <div class={`h-2 w-full bg-gradient-to-r ${tier.ribbon}`} aria-hidden="true"></div>
+
+            <!-- Subtle Background Architectural Grid & SDG Wheel Watermark -->
+            <img
+              src="/images/rankings/world-impact-rankings.svg"
+              alt=""
+              aria-hidden="true"
+              width="180"
+              height="180"
+              class="pointer-events-none absolute -right-10 -bottom-10 w-44 h-44 opacity-[0.09] group-hover:rotate-12 transition-transform duration-700"
+            />
+
+            <div class="relative z-10 p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-6">
+              <!-- Card Header: Official THE Logo + Scope Tag -->
+              <div class="flex items-center justify-between gap-3">
+                <img
+                  src="/images/rankings/times-higher-education-light.svg"
+                  alt="Times Higher Education"
+                  width="92"
+                  height="37"
+                  class="h-7 sm:h-8 w-auto object-contain"
+                />
+                <span
+                  data-lang-id={tier.tierId}
+                  data-lang-en={tier.tierEn}
+                  class={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wider ${tier.badgeBg}`}
+                >
+                  {tier.tierId}
+                </span>
+              </div>
+
+              <!-- Sculpted Crest Display (Multi-Ring + Laurel Emblem, Not a Plain Circle) -->
+              <div class="flex flex-col items-center text-center py-2">
+                <span
+                  data-lang-id={mappedTitle?.id || rank.title}
+                  data-lang-en={mappedTitle?.en || rank.title}
+                  class="text-[11px] font-extrabold uppercase tracking-[0.22em] text-slate-200 mb-4"
+                >
+                  {mappedTitle?.id || rank.title}
+                </span>
+
+                <div class="relative flex items-center justify-center">
+                  <!-- Outer Luminous Dashed Orbit Ring -->
+                  <div
+                    class={`w-44 h-44 sm:w-48 sm:h-48 rounded-full border-2 border-dashed ${tier.ring} flex items-center justify-center p-2.5 transition-transform duration-500 group-hover:scale-[1.03]`}
+                  >
+                    <!-- Inner Architectural Crest -->
+                    <div
+                      style={`border-color: ${rank.borderColor};`}
+                      class="w-full h-full rounded-full bg-white/10 backdrop-blur-md border-[3px] flex flex-col items-center justify-center px-3 shadow-inner"
+                    >
+                      <div class="flex items-baseline leading-none">
+                        <span class="font-display text-2xl sm:text-3xl font-black text-[#FDE047] mr-0.5">#</span>
+                        <span
+                          class="rank-rolling-number font-display text-5xl sm:text-6xl font-black tracking-tight text-white tabular-nums"
+                          data-target={rank.targetNumber}
+                        >
+                          {rank.targetNumber}
+                        </span>
+                      </div>
+                      <span
+                        data-lang-id={mappedScope?.id || rank.scope}
+                        data-lang-en={mappedScope?.en || rank.scope}
+                        class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-sky-100 mt-1.5 leading-tight"
+                      >
+                        {mappedScope?.id || rank.scope}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Official Recognition Footer Strip -->
+              <div class="pt-4 border-t border-white/15 flex items-center justify-between gap-2 text-[11px]">
+                <span class="inline-flex items-center gap-1.5 font-extrabold uppercase tracking-wider text-white">
+                  <span class="w-2 h-2 rounded-full bg-[#4ADE80]" aria-hidden="true"></span>
+                  {rank.label}
+                </span>
+                <span class="text-[10px] font-bold text-slate-300 uppercase tracking-wider">
+                  SDG Impact
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+
+    <!-- Official SDG Indicators Participating Strip -->
+    <div class="mt-8 p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <img
+          src="/images/rankings/world-impact-rankings.svg"
+          alt="Logo THE Impact Rankings"
+          width="42"
+          height="42"
+          class="w-10 h-10 shrink-0"
+        />
+        <div>
+          <span
+            data-lang-id="Fokus Indikator Unggulan THE Impact Rankings ITPLN"
+            data-lang-en="ITPLN Flagship THE Impact Rankings Indicators"
+            class="block font-display text-sm sm:text-base font-black text-slate-900"
+          >
+            Fokus Indikator Unggulan THE Impact Rankings ITPLN
+          </span>
+          <span
+            data-lang-id="Penilaian berbasis bukti riset, pengabdian, tata kelola kampus hijau, dan kemitraan global."
+            data-lang-en="Evidence-based assessment across research, outreach, green stewardship, and global partnerships."
+            class="block text-xs text-slate-600 mt-0.5"
+          >
+            Penilaian berbasis bukti riset, pengabdian, tata kelola kampus hijau, dan kemitraan global.
+          </span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        {[1, 6, 7, 9, 13, 17].map((num) => (
+          <a
+            href={`/sdgs/${num}`}
+            title={`Lihat SDG ${num}`}
+            class="w-11 h-11 overflow-hidden shadow-xs hover:scale-110 transition-transform"
+          >
+            <img
+              src={`/sdg-icons/sdg-${num}.jpg`}
+              alt={`Logo SDG ${num}`}
+              width="44"
+              height="44"
+              loading="lazy"
+              class="w-full h-full object-cover"
+            />
+          </a>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap } from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+  gsap.registerPlugin(ScrollTrigger);
+
+  function initRankingsMotion() {
+    const section = document.getElementById("rankings");
+    if (!section) return;
+
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function animateNumbers(fromZero = false, scopeAll = false) {
+      const rollingNumbers = scopeAll
+        ? document.querySelectorAll<HTMLElement>(
+            "#rankings .rank-rolling-number, #sdg-unggulan .rank-rolling-number"
+          )
+        : section!.querySelectorAll<HTMLElement>(".rank-rolling-number");
+      rollingNumbers.forEach((el) => {
+        const target = parseFloat(el.getAttribute("data-target") || "0");
+        if (prefersReduced) {
+          el.textContent = String(Math.round(target));
+          return;
+        }
+        const startVal = fromZero ? 0 : parseFloat(el.textContent || "0") || 0;
+        const obj = { value: startVal };
+        gsap.to(obj, {
+          value: target,
+          duration: 1.0,
+          ease: "power2.out",
+          onUpdate: () => {
+            el.textContent = String(Math.round(obj.value));
+          },
+        });
+      });
+    }
+
+    function playAnimation() {
+      if (prefersReduced) return;
+      const cards = section!.querySelectorAll<HTMLElement>(".rank-card");
+      gsap.fromTo(
+        cards,
+        { scale: 0.98, y: 12 },
+        {
+          scale: 1,
+          y: 0,
+          duration: 0.45,
+          stagger: 0.05,
+          ease: "power2.out",
+        }
+      );
+      animateNumbers(true, false);
+    }
+
+    (window as any).__itplnAnimateRankings = () => animateNumbers(false, true);
+
+    if (!prefersReduced) {
+      ScrollTrigger.create({
+        trigger: section,
+        start: "top 80%",
+        once: true,
+        onEnter: playAnimation,
+      });
+    }
+  }
+
+  document.addEventListener("astro:page-load", initRankingsMotion);
+</script>
