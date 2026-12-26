@@ -78,5 +78,31 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return withNoStore(await next());
   }
 
-  return next();
+  const response = await next();
+
+  // Anonymous public pages are identical for every visitor (language is
+  // applied client-side), so let Vercel's CDN serve them briefly instead of
+  // re-rendering + re-querying Postgres on every navigation. Admin-session
+  // requests skip the shared cache because the navbar reflects auth state.
+  if (
+    context.request.method === "GET" &&
+    !session &&
+    response.status === 200 &&
+    !pathname.startsWith("/admin") &&
+    !pathname.startsWith("/api/") &&
+    !pathname.startsWith("/uploads/")
+  ) {
+    const headers = new Headers(response.headers);
+    headers.set(
+      "Cache-Control",
+      "public, s-maxage=60, stale-while-revalidate=300"
+    );
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+
+  return response;
 });
