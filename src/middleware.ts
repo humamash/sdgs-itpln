@@ -1,5 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 import { getAdminSession } from "./server/auth";
+import { triggerBackgroundSyncIfStale } from "./server/newsAutoSync";
 
 function withNoStore(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -76,6 +77,20 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   if (pathname.startsWith("/api/") && pathname !== "/api/stream") {
     return withNoStore(await next());
+  }
+
+  // Opportunistic news auto-sync: fire-and-forget on public page requests
+  // (stale check + in-flight dedupe inside; CDN cache HITs bypass the
+  // function entirely, which is fine). The /api/stream connection public
+  // pages open also starts the 60s interval, and a daily Vercel Cron hits
+  // /api/cron/news-sync as a guaranteed backstop.
+  if (
+    context.request.method === "GET" &&
+    !pathname.startsWith("/admin") &&
+    !pathname.startsWith("/api/") &&
+    !pathname.startsWith("/uploads/")
+  ) {
+    triggerBackgroundSyncIfStale();
   }
 
   const response = await next();
