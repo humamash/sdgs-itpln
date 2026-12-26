@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getCmsRepository } from "./db";
+import { isPostgresConfigured } from "./db/postgres";
 import type { NewsArticleRecord } from "./db/types";
 import { validateNewsArticlePayload } from "./validation";
 
@@ -111,7 +112,10 @@ function getSyncIntervalMs(): number {
 }
 
 function isSyncDisabled(): boolean {
-  return process.env.ITPLN_DISABLE_NEWS_SYNC === "1" || Boolean(process.env.VERCEL);
+  // NOTE: do not disable on Vercel. Production runs on Vercel, so gating on
+  // process.env.VERCEL meant auto-sync never ran live and news went stale.
+  // Only an explicit opt-out disables it.
+  return process.env.ITPLN_DISABLE_NEWS_SYNC === "1";
 }
 
 function getSyncStateFilePath(): string {
@@ -359,6 +363,35 @@ async function downloadNewsImage(rawUrl: string, slug: string): Promise<string |
 
         const ext = detectImageExtension(buf, parsedUrl.pathname);
         const filename = `${prefix}-${hash}${ext}`;
+        if (isPostgresConfigured()) {
+          // Serverless filesystem (/tmp) is ephemeral: persist the image in
+          // the uploaded_files table so /uploads/news/<file> keeps working
+          // after cold starts. Dynamic import avoids a module cycle
+          // (db/index -> postgresRepository -> newsAutoSync).
+          try {
+            const { saveUploadedFilePg } = await import(
+              "./db/postgresRepository"
+            );
+            const mimeByExt: Record<string, string> = {
+              ".jpg": "image/jpeg",
+              ".jpeg": "image/jpeg",
+              ".png": "image/png",
+              ".webp": "image/webp",
+              ".gif": "image/gif",
+            };
+            await saveUploadedFilePg(
+              "news",
+              filename,
+              mimeByExt[ext] || "image/jpeg",
+              buf
+            );
+            return `/uploads/news/${filename}`;
+          } catch {
+            // Fall back to the original remote image rather than a /tmp
+            // path that would 404 after the instance is recycled.
+            return cleanUrl;
+          }
+        }
         const outPath = path.join(uploadsDir, filename);
         const tmpPath = `${outPath}.${process.pid}.${Date.now()}.tmp`;
         fs.writeFileSync(tmpPath, buf);
