@@ -376,3 +376,13 @@ export async function withPgClient<T>(
     client.release();
   }
 }
+
+/** Run independent read queries truly in parallel on separate pooled
+ * connections. Promise.all on a single PoolClient is queued serially by pg,
+ * which multiplies cross-region round-trip latency. */
+export async function withPgPool<T>(
+  fn: (pool: Pool) => Promise<T>
+): Promise<T> {
+  await ensurePostgresInitialized();
+  return fn(getPgPool());
+}

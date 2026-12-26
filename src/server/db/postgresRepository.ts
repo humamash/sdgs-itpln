@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { hashPassword, verifyPassword } from "../auth";
 import { publishCmsUpdate } from "../realtime";
 import { shouldUseDarkText } from "./contrast";
-import { withPgClient } from "./postgres";
+import { withPgClient, withPgPool } from "./postgres";
 import { toPublicState } from "./localRepository";
 import type {
   AdminUserRecord,
@@ -23,6 +23,17 @@ import type {
 } from "./types";
 
 const MAX_AUDIT_LOGS = 120;
+
+// Public state is read on every page render (page + Layout favicon lookup).
+// Cache it briefly per warm instance and dedupe concurrent loads so one
+// navigation costs at most one database round-trip set per TTL window.
+const PUBLIC_STATE_TTL_MS = 30_000;
+let publicStateCache: { at: number; value: PublicCmsState } | null = null;
+let publicStateInFlight: Promise<PublicCmsState> | null = null;
+
+export function invalidatePublicStateCache(): void {
+  publicStateCache = null;
+}
 
 function toIso(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
@@ -95,6 +106,8 @@ async function runTx<T>(
       throw err;
     }
   });
+
+  invalidatePublicStateCache();
 
   if (broadcast) {
     publishCmsUpdate({
@@ -207,8 +220,70 @@ export const postgresCmsRepository = {
   },
 
   async getPublicState(): Promise<PublicCmsState> {
-    const db = await withPgClient((client) => loadFullDatabasePg(client));
-    return toPublicState(db);
+    if (
+      publicStateCache &&
+      Date.now() - publicStateCache.at < PUBLIC_STATE_TTL_MS
+    ) {
+      return publicStateCache.value;
+    }
+    if (publicStateInFlight) return publicStateInFlight;
+
+    publicStateInFlight = (async () => {
+      // Lean public load: skip admin_users (password hashes) and audit_logs,
+      // and run the remaining queries in parallel on the pool instead of
+      // serially on one client.
+      const db = await withPgPool(async (pool) => {
+        const [metaRes, sectionsRes, goalsRes, newsRes, reportsRes] =
+          await Promise.all([
+            pool.query<{ version: string; updated_at: Date }>(
+              "SELECT version::text AS version, updated_at FROM cms_meta WHERE id = 1"
+            ),
+            pool.query<{ section_key: string; payload: unknown }>(
+              "SELECT section_key, payload FROM cms_sections"
+            ),
+            pool.query<{ payload: SdgGoalRecord }>(
+              "SELECT payload FROM sdg_goals ORDER BY goal_number ASC"
+            ),
+            pool.query<{ payload: NewsArticleRecord }>(
+              "SELECT payload FROM news_articles ORDER BY published_date DESC, created_at DESC"
+            ),
+            pool.query<{ payload: SdgReportRecord }>(
+              "SELECT payload FROM sdg_reports ORDER BY year ASC, sort_order ASC"
+            ),
+          ]);
+        const sectionMap = new Map<string, unknown>();
+        for (const row of sectionsRes.rows) {
+          sectionMap.set(row.section_key, row.payload);
+        }
+        return {
+          version: Number(metaRes.rows[0]?.version || 1),
+          updatedAt: toIso(metaRes.rows[0]?.updated_at),
+          siteSettings: sectionMap.get("siteSettings") as SiteSettingsRecord,
+          heroSlides:
+            (sectionMap.get("heroSlides") as HeroSlideRecord[]) || [],
+          campusProfile: sectionMap.get(
+            "campusProfile"
+          ) as CampusProfileRecord,
+          rankings: sectionMap.get("rankings") as RankingsSectionRecord,
+          stats: (sectionMap.get("stats") as StatCounterRecord[]) || [],
+          partners: (sectionMap.get("partners") as PartnerRecord[]) || [],
+          sdgGoals: goalsRes.rows.map((r) => r.payload),
+          news: newsRes.rows.map((r) => r.payload),
+          reports: reportsRes.rows.map((r) => r.payload),
+          adminUsers: [],
+          auditLogs: [],
+        } satisfies CmsDatabase;
+      });
+      const value = toPublicState(db);
+      publicStateCache = { at: Date.now(), value };
+      return value;
+    })();
+
+    try {
+      return await publicStateInFlight;
+    } finally {
+      publicStateInFlight = null;
+    }
   },
 
   async getFullDatabase(): Promise<CmsDatabase> {
