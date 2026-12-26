@@ -2,8 +2,8 @@ import type { APIRoute } from "astro";
 import {
   getNewsAutoSyncStatus,
   syncItplnSdgsNewsNow,
-} from "../../../../server/newsAutoSync";
-import { jsonResponse } from "../../../../server/validation";
+} from "../../../server/newsAutoSync";
+import { jsonResponse } from "../../../server/validation";
 
 export const prerender = false;
 
